@@ -1,0 +1,370 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Users table for admin authentication
+model User {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String   @unique @db.VarChar(255)
+  passwordHash  String   @map("password_hash") @db.VarChar(255)
+  role          String   @default("admin") @db.VarChar(50)
+  emailVerified Boolean  @default(false) @map("email_verified")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  // Relations
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+
+  @@map("users")
+}
+
+// Products table
+model Product {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  price       Decimal  @db.Decimal(10, 2)
+  category    String   @db.VarChar(100)
+  images      Json     @default("[]")
+  sizes       Json     @default("[]")
+  colors      Json     @default("[]")
+  featured    Boolean  @default(false)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  // Relations
+  inventory      Inventory[]
+  orderItems     OrderItem[]
+  wishlistItems  WishlistItem[]
+  recentlyViewed RecentlyViewed[]
+  savedItems     SavedItem[]
+  reviews        ProductReview[]
+
+  @@map("products")
+}
+
+// Inventory tracking
+model Inventory {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId        String   @map("product_id") @db.Uuid
+  size             String   @db.VarChar(10)
+  quantity         Int      @default(0)
+  reservedQuantity Int      @default(0) @map("reserved_quantity")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+
+  // Relations
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, size])
+  @@map("inventory")
+}
+
+// Orders table
+model Order {
+  id              String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderNumber     String      @unique @map("order_number") @db.VarChar(50)
+  customerEmail   String      @map("customer_email") @db.VarChar(255)
+  customerName    String      @map("customer_name") @db.VarChar(255)
+  customerPhone   String?     @map("customer_phone") @db.VarChar(20)
+  shippingAddress Json        @map("shipping_address")
+  billingAddress  Json?       @map("billing_address")
+  subtotalAmount  Decimal     @map("subtotal_amount") @db.Decimal(10, 2)
+  taxAmount       Decimal     @default(0) @map("tax_amount") @db.Decimal(10, 2)
+  shippingAmount  Decimal     @default(0) @map("shipping_amount") @db.Decimal(10, 2)
+  totalAmount     Decimal     @map("total_amount") @db.Decimal(10, 2)
+  status          OrderStatus @default(PENDING)
+  paymentStatus   PaymentStatus @default(PENDING) @map("payment_status")
+  paymentIntentId String?     @map("payment_intent_id") @db.VarChar(255)
+  notes           String?     @db.Text
+  trackingNumber  String?     @map("tracking_number") @db.VarChar(100)
+  shippedAt       DateTime?   @map("shipped_at")
+  deliveredAt     DateTime?   @map("delivered_at")
+  cancelledAt     DateTime?   @map("cancelled_at")
+  cancellationReason String? @map("cancellation_reason") @db.Text
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at")
+
+  // Relations
+  items         OrderItem[]
+  statusHistory OrderStatusHistory[]
+  customerOrder CustomerOrder?
+  reviews       ProductReview[]
+
+  @@map("orders")
+}
+
+// Order status enum
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+
+  @@map("order_status")
+}
+
+// Payment status enum
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+
+  @@map("payment_status")
+}
+
+// Order status history for tracking changes
+model OrderStatusHistory {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId   String      @map("order_id") @db.Uuid
+  status    OrderStatus
+  notes     String?     @db.Text
+  changedBy String?     @map("changed_by") @db.VarChar(255) // admin email or system
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  // Relations
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("order_status_history")
+}
+
+// Order items
+model OrderItem {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId    String  @map("order_id") @db.Uuid
+  productId  String  @map("product_id") @db.Uuid
+  quantity   Int
+  size       String? @db.VarChar(10)
+  color      String? @db.VarChar(50)
+  unitPrice  Decimal @map("unit_price") @db.Decimal(10, 2)
+  totalPrice Decimal @map("total_price") @db.Decimal(10, 2)
+
+  // Relations
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+}
+
+// Customers table for customer accounts
+model Customer {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String   @unique @db.VarChar(255)
+  passwordHash  String?  @map("password_hash") @db.VarChar(255)
+  firstName     String   @map("first_name") @db.VarChar(100)
+  lastName      String   @map("last_name") @db.VarChar(100)
+  phone         String?  @db.VarChar(20)
+  dateOfBirth   DateTime? @map("date_of_birth") @db.Date
+  emailVerified Boolean  @default(false) @map("email_verified")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  // Relations
+  addresses         CustomerAddress[]
+  wishlists         Wishlist[]
+  orders            CustomerOrder[]
+  recentlyViewed    RecentlyViewed[]
+  savedItems        SavedItem[]
+  reviews           ProductReview[]
+  reviewHelpfulVotes ReviewHelpfulVote[]
+
+  @@map("customers")
+}
+
+// Customer addresses
+model CustomerAddress {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String  @map("customer_id") @db.Uuid
+  type       String  @default("shipping") @db.VarChar(20) // shipping, billing
+  firstName  String  @map("first_name") @db.VarChar(100)
+  lastName   String  @map("last_name") @db.VarChar(100)
+  company    String? @db.VarChar(100)
+  address1   String  @map("address_1") @db.VarChar(255)
+  address2   String? @map("address_2") @db.VarChar(255)
+  city       String  @db.VarChar(100)
+  state      String  @db.VarChar(100)
+  postalCode String  @map("postal_code") @db.VarChar(20)
+  country    String  @default("US") @db.VarChar(2)
+  phone      String? @db.VarChar(20)
+  isDefault  Boolean @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  // Relations
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_addresses")
+}
+
+// Wishlist system
+model Wishlist {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  name       String   @default("My Wishlist") @db.VarChar(100)
+  isDefault  Boolean  @default(true) @map("is_default")
+  isPublic   Boolean  @default(false) @map("is_public")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  // Relations
+  customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items    WishlistItem[]
+
+  @@map("wishlists")
+}
+
+// Wishlist items
+model WishlistItem {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  wishlistId String   @map("wishlist_id") @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  size       String?  @db.VarChar(10)
+  color      String?  @db.VarChar(50)
+  addedAt    DateTime @default(now()) @map("added_at")
+
+  // Relations
+  wishlist Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([wishlistId, productId, size, color])
+  @@map("wishlist_items")
+}
+
+// Customer orders (extends Order for customer-specific data)
+model CustomerOrder {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  orderId    String   @unique @map("order_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("customer_orders")
+}
+
+// Recently viewed products tracking
+model RecentlyViewed {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String?  @map("customer_id") @db.Uuid
+  sessionId  String?  @map("session_id") @db.VarChar(255)
+  productId  String   @map("product_id") @db.Uuid
+  viewedAt   DateTime @default(now()) @map("viewed_at")
+
+  // Relations
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId])
+  @@unique([sessionId, productId])
+  @@map("recently_viewed")
+}
+
+// Save for later items (cart items saved for future purchase)
+model SavedItem {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String?  @map("customer_id") @db.Uuid
+  sessionId  String?  @map("session_id") @db.VarChar(255)
+  productId  String   @map("product_id") @db.Uuid
+  size       String?  @db.VarChar(10)
+  color      String?  @db.VarChar(50)
+  quantity   Int      @default(1)
+  savedAt    DateTime @default(now()) @map("saved_at")
+
+  // Relations
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId, size, color])
+  @@unique([sessionId, productId, size, color])
+  @@map("saved_items")
+}
+
+// Product reviews and ratings
+model ProductReview {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId  String   @map("product_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  orderId    String?  @map("order_id") @db.Uuid
+  rating     Int      @db.SmallInt // 1-5 stars
+  title      String?  @db.VarChar(255)
+  comment    String?  @db.Text
+  isVerified Boolean  @default(false) @map("is_verified") // verified purchase
+  isApproved Boolean  @default(false) @map("is_approved") // admin approval
+  helpfulCount Int    @default(0) @map("helpful_count")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  // Relations
+  product  Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  order    Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  helpfulVotes ReviewHelpfulVote[]
+
+  @@unique([productId, customerId]) // One review per customer per product
+  @@map("product_reviews")
+}
+
+// Review helpful votes
+model ReviewHelpfulVote {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reviewId   String   @map("review_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  isHelpful  Boolean  @map("is_helpful") // true for helpful, false for not helpful
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  review   ProductReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, customerId])
+  @@map("review_helpful_votes")
+}
+
+// Email verification tokens
+model EmailVerificationToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  token     String    @unique @db.VarChar(255)
+  email     String    @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  usedAt    DateTime? @map("used_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("email_verification_tokens")
+}
+
+// Password reset tokens
+model PasswordResetToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  token     String    @unique @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  usedAt    DateTime? @map("used_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_reset_tokens")
+}

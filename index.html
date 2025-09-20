@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Little Princess Boutique - Magical Kids Dresses</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;500;600;700&family=Nunito:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Nunito', sans-serif; 
+            background: linear-gradient(135deg, #ffeef8 0%, #f0f9ff 50%, #fef3c7 100%);
+        }
+        .font-playful { font-family: 'Fredoka', cursive; }
+        .line-clamp-2 {
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+        .sparkle {
+            animation: sparkle 2s ease-in-out infinite alternate;
+        }
+        @keyframes sparkle {
+            0% { transform: scale(1) rotate(0deg); }
+            100% { transform: scale(1.1) rotate(180deg); }
+        }
+        .bounce-slow {
+            animation: bounce 3s ease-in-out infinite;
+        }
+        .rainbow-text {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1, #96ceb4, #feca57, #ff9ff3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: rainbow 3s ease-in-out infinite;
+        }
+        @keyframes rainbow {
+            0%, 100% { filter: hue-rotate(0deg); }
+            50% { filter: hue-rotate(180deg); }
+        }
+        .cloud {
+            background: white;
+            border-radius: 50px;
+            position: relative;
+        }
+        .cloud::before {
+            content: '';
+            position: absolute;
+            background: white;
+            border-radius: 50px;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'princess-pink': '#ff6b9d',
+                        'fairy-purple': '#c44569',
+                        'magic-blue': '#4834d4',
+                        'sunshine-yellow': '#feca57',
+                        'mint-green': '#48dbfb',
+                        'lavender': '#dda0dd',
+                        'peach': '#ffb8b8',
+                        'sky-blue': '#74b9ff'
+                    },
+                    fontFamily: {
+                        'playful': ['Fredoka', 'cursive'],
+                        'cute': ['Nunito', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50">
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 w-full bg-white/90 backdrop-blur-md shadow-lg border-b-4 border-princess-pink">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex h-20 items-center justify-between">
+                <!-- Logo -->
+                <div class="flex items-center space-x-3">
+                    <div class="relative">
+                        <div class="h-12 w-12 rounded-full bg-gradient-to-br from-princess-pink via-fairy-purple to-magic-blue flex items-center justify-center sparkle">
+                            <span class="text-2xl">👑</span>
+                        </div>
+                        <div class="absolute -top-1 -right-1 text-xs">✨</div>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-playful font-bold rainbow-text">Little Princess</h1>
+                        <p class="text-xs text-princess-pink font-medium">Boutique</p>
+                    </div>
+                </div>
+
+                <!-- Desktop Navigation -->
+                <nav class="hidden md:flex items-center space-x-8">
+                    <a href="#home" class="text-lg font-playful font-medium text-fairy-purple hover:text-princess-pink transition-colors transform hover:scale-110">🏠 Home</a>
+                    <div class="relative group">
+                        <a href="#products" class="text-lg font-playful font-medium text-fairy-purple hover:text-princess-pink transition-colors transform hover:scale-110">👗 Dresses</a>
+                        <!-- Dropdown Menu -->
+                        <div class="absolute top-full left-0 mt-2 w-48 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border-2 border-princess-pink/20 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50">
+                            <div class="p-4 space-y-2">
+                                <a href="#" class="block text-sm font-cute text-fairy-purple hover:text-princess-pink transition-colors">👑 Princess Dresses</a>
+                                <a href="#" class="block text-sm font-cute text-fairy-purple hover:text-princess-pink transition-colors">🦄 Fantasy Dresses</a>
+                                <a href="#" class="block text-sm font-cute text-fairy-purple hover:text-princess-pink transition-colors">🎉 Party Dresses</a>
+                                <a href="#" class="block text-sm font-cute text-fairy-purple hover:text-princess-pink transition-colors">🌻 Casual Dresses</a>
+                            </div>
+                        </div>
+                    </div>
+                    <a href="#about" class="text-lg font-playful font-medium text-fairy-purple hover:text-princess-pink transition-colors transform hover:scale-110">🌟 About</a>
+                    <a href="#contact" class="text-lg font-playful font-medium text-fairy-purple hover:text-princess-pink transition-colors transform hover:scale-110">💌 Contact</a>
+                </nav>
+
+                <!-- Actions -->
+                <div class="flex items-center space-x-4">
+                    <!-- Search with functionality -->
+                    <div class="relative">
+                        <button id="searchBtn" class="p-3 text-fairy-purple hover:text-princess-pink transition-colors transform hover:scale-110 bg-pink-50 rounded-full">
+                            <span class="text-xl">🔍</span>
+                        </button>
+                        <div id="searchDropdown" class="absolute top-full right-0 mt-2 w-80 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border-2 border-princess-pink/20 opacity-0 invisible transition-all duration-300 z-50">
+                            <div class="p-4">
+                                <input type="text" id="searchInput" placeholder="Search for magical dresses..." class="w-full p-3 border-2 border-princess-pink/30 rounded-xl focus:border-princess-pink focus:outline-none font-cute">
+                                <div id="searchResults" class="mt-3 space-y-2 max-h-60 overflow-y-auto">
+                                    <!-- Search results will appear here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button id="cartBtn" class="relative p-3 text-fairy-purple hover:text-princess-pink transition-colors transform hover:scale-110 bg-pink-50 rounded-full">
+                        <span class="text-xl">🛍️</span>
+                        <span id="cartCount" class="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-gradient-to-r from-princess-pink to-fairy-purple text-xs text-white flex items-center justify-center font-bold hidden sparkle">0</span>
+                    </button>
+
+                    <!-- Mobile Menu Button -->
+                    <button id="mobileMenuBtn" class="md:hidden p-3 text-fairy-purple hover:text-princess-pink transition-colors transform hover:scale-110 bg-pink-50 rounded-full">
+                        <span class="text-xl">☰</span>
+                    </button>
+                </div>
+
+                <!-- Mobile Menu -->
+                <div id="mobileMenu" class="md:hidden absolute top-full left-0 w-full bg-white/95 backdrop-blur-md border-t-2 border-princess-pink/20 opacity-0 invisible transition-all duration-300">
+                    <div class="p-6 space-y-4">
+                        <a href="#home" class="block text-lg font-playful font-medium text-fairy-purple hover:text-princess-pink transition-colors">🏠 Home</a>
+                        <a href="#products" class="block text-lg font-playful font-medium text-fairy-purple hover:text-princess-pink transition-colors">👗 Dresses</a>
+                        <a href="#about" class="block text-lg font-playful font-medium text-fairy-purple hover:text-princess-pink transition-colors">🌟 About</a>
+                        <a href="#contact" class="block text-lg font-playful font-medium text-fairy-purple hover:text-princess-pink transition-colors">💌 Contact</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="home" class="relative overflow-hidden min-h-screen flex items-center">
+        <!-- Full Background Image -->
+        <div class="absolute inset-0">
+            <img src="https://images.unsplash.com/photo-1518831959646-742c3a14ebf7?w=1920&h=1080&fit=crop&crop=center" 
+                 alt="Beautiful little girl in a magical dress" 
+                 class="w-full h-full object-cover">
+            <!-- Gradient Overlay for text readability -->
+            <div class="absolute inset-0 bg-gradient-to-r from-white/90 via-white/70 to-white/50"></div>
+            <!-- Additional overlay for better contrast -->
+            <div class="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-white/30"></div>
+        </div>
+        
+        <!-- Subtle Floating Elements -->
+        <div class="absolute inset-0 overflow-hidden pointer-events-none opacity-20">
+            <div class="absolute top-32 right-20 text-2xl sparkle">✨</div>
+            <div class="absolute top-60 right-10 text-xl sparkle">⭐</div>
+            <div class="absolute bottom-20 right-40 text-2xl bounce-slow">💫</div>
+            <div class="absolute top-40 left-1/3 text-xl sparkle">🌟</div>
+        </div>
+
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-20 relative z-10">
+            <div class="max-w-4xl">
+                <!-- Content -->
+                <div class="space-y-8 text-center lg:text-left">
+                    <div class="space-y-6">
+                        <div class="inline-flex items-center space-x-3 bg-gradient-to-r from-princess-pink to-fairy-purple text-white px-6 py-3 rounded-full text-lg font-playful font-medium shadow-lg backdrop-blur-sm">
+                            <span class="text-2xl">🎉</span>
+                            <span>New Magical Collection!</span>
+                            <span class="text-2xl">🎉</span>
+                        </div>
+                        
+                        <h1 class="text-5xl lg:text-7xl font-playful font-bold leading-tight">
+                            <span class="text-fairy-purple drop-shadow-sm">Where Every</span><br>
+                            <span class="rainbow-text text-6xl lg:text-8xl drop-shadow-sm">Little Girl</span><br>
+                            <span class="text-princess-pink drop-shadow-sm">Becomes a</span><br>
+                            <span class="text-magic-blue text-6xl lg:text-8xl drop-shadow-sm">Princess! 👑</span>
+                        </h1>
+                        
+                        <p class="text-xl text-fairy-purple max-w-2xl font-cute font-medium drop-shadow-sm bg-white/80 backdrop-blur-sm rounded-2xl p-6 border-2 border-princess-pink/20">
+                            ✨ Magical dresses that make dreams come true! Beautiful, comfortable, and perfect for every special moment in your little princess's life. 🌟
+                        </p>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+                        <button class="bg-gradient-to-r from-princess-pink to-fairy-purple text-white px-8 py-4 rounded-full font-playful font-bold text-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300 backdrop-blur-sm">
+                            🛍️ Shop Magical Dresses
+                        </button>
+                        <button class="border-3 border-princess-pink text-princess-pink bg-white/80 backdrop-blur-sm px-8 py-4 rounded-full font-playful font-bold text-lg hover:bg-princess-pink hover:text-white transition-all duration-300">
+                            👗 View Collection
+                        </button>
+                    </div>
+
+                    <!-- Stats -->
+                    <div class="grid grid-cols-3 gap-6 pt-8 max-w-2xl">
+                        <div class="text-center bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-lg border-2 border-princess-pink/20">
+                            <div class="text-3xl font-playful font-bold text-princess-pink">1000+</div>
+                            <div class="text-sm text-fairy-purple font-cute font-medium">Happy Princesses 👑</div>
+                        </div>
+                        <div class="text-center bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-lg border-2 border-magic-blue/20">
+                            <div class="text-3xl font-playful font-bold text-magic-blue">200+</div>
+                            <div class="text-sm text-fairy-purple font-cute font-medium">Magical Dresses 👗</div>
+                        </div>
+                        <div class="text-center bg-white/90 backdrop-blur-sm rounded-2xl p-4 shadow-lg border-2 border-sunshine-yellow/20">
+                            <div class="text-3xl font-playful font-bold text-sunshine-yellow">5.0</div>
+                            <div class="text-sm text-fairy-purple font-cute font-medium">Star Rating ⭐</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Image Gallery Section -->
+    <section class="py-16 bg-gradient-to-br from-pink-50 to-purple-50 relative overflow-hidden">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-playful font-bold text-fairy-purple mb-4">✨ See the Magic in Action! ✨</h2>
+                <p class="text-lg text-fairy-purple font-cute">Real princesses wearing our magical dresses</p>
+            </div>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                <div class="relative group">
+                    <img src="https://images.unsplash.com/photo-1518831959646-742c3a14ebf7?w=300&h=400&fit=crop" 
+                         alt="Happy girl in princess dress" 
+                         class="w-full h-48 md:h-64 object-cover rounded-2xl shadow-lg group-hover:scale-105 transition-transform duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-princess-pink/30 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    <div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
+                        <span class="text-xs font-playful font-bold text-fairy-purple">Birthday Princess 👑</span>
+                    </div>
+                </div>
+                
+                <div class="relative group">
+                    <img src="https://images.unsplash.com/photo-1594736797933-d0401ba2fe65?w=300&h=400&fit=crop" 
+                         alt="Girl in sparkly dress" 
+                         class="w-full h-48 md:h-64 object-cover rounded-2xl shadow-lg group-hover:scale-105 transition-transform duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-fairy-purple/30 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    <div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
+                        <span class="text-xs font-playful font-bold text-fairy-purple">Sparkle Queen ✨</span>
+                    </div>
+                </div>
+                
+                <div class="relative group">
+                    <img src="https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=300&h=400&fit=crop" 
+                         alt="Girl in flower dress" 
+                         class="w-full h-48 md:h-64 object-cover rounded-2xl shadow-lg group-hover:scale-105 transition-transform duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-magic-blue/30 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    <div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
+                        <span class="text-xs font-playful font-bold text-fairy-purple">Garden Fairy 🌸</span>
+                    </div>
+                </div>
+                
+                <div class="relative group">
+                    <img src="https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?w=300&h=400&fit=crop" 
+                         alt="Girl in party dress" 
+                         class="w-full h-48 md:h-64 object-cover rounded-2xl shadow-lg group-hover:scale-105 transition-transform duration-300">
+                    <div class="absolute inset-0 bg-gradient-to-t from-sunshine-yellow/30 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    <div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
+                        <span class="text-xs font-playful font-bold text-fairy-purple">Party Princess 🎉</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="py-16 bg-white relative overflow-hidden">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-playful font-bold text-fairy-purple mb-4">Why Parents Love Us! 💕</h2>
+                <p class="text-lg text-fairy-purple font-cute">Making shopping magical for families everywhere</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                <div class="text-center bg-gradient-to-br from-princess-pink/10 to-fairy-purple/10 rounded-3xl p-6 border-2 border-princess-pink/20 hover:shadow-xl transition-all duration-300 transform hover:scale-105">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full overflow-hidden border-4 border-princess-pink/30">
+                        <img src="https://images.unsplash.com/photo-1566479179817-c0ae8e4b4b3d?w=100&h=100&fit=crop" 
+                             alt="Free delivery" 
+                             class="w-full h-full object-cover">
+                    </div>
+                    <h3 class="text-xl font-playful font-bold text-fairy-purple mb-2">Free Magic Delivery</h3>
+                    <p class="text-fairy-purple font-cute">Free shipping on orders over $75! 🎁</p>
+                </div>
+
+                <div class="text-center bg-gradient-to-br from-sunshine-yellow/10 to-peach/10 rounded-3xl p-6 border-2 border-sunshine-yellow/20 hover:shadow-xl transition-all duration-300 transform hover:scale-105">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full overflow-hidden border-4 border-sunshine-yellow/30">
+                        <img src="https://images.unsplash.com/photo-1503944583220-79d8926ad5e2?w=100&h=100&fit=crop" 
+                             alt="Safe and secure" 
+                             class="w-full h-full object-cover">
+                    </div>
+                    <h3 class="text-xl font-playful font-bold text-fairy-purple mb-2">Safe & Secure</h3>
+                    <p class="text-fairy-purple font-cute">100% safe payment for peace of mind 🔒</p>
+                </div>
+
+                <div class="text-center bg-gradient-to-br from-mint-green/10 to-sky-blue/10 rounded-3xl p-6 border-2 border-mint-green/20 hover:shadow-xl transition-all duration-300 transform hover:scale-105">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full overflow-hidden border-4 border-mint-green/30">
+                        <img src="https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=100&h=100&fit=crop" 
+                             alt="Customer support" 
+                             class="w-full h-full object-cover">
+                    </div>
+                    <h3 class="text-xl font-playful font-bold text-fairy-purple mb-2">Friendly Support</h3>
+                    <p class="text-fairy-purple font-cute">Always here to help with a smile! 😊</p>
+                </div>
+
+                <div class="text-center bg-gradient-to-br from-lavender/10 to-magic-blue/10 rounded-3xl p-6 border-2 border-lavender/20 hover:shadow-xl transition-all duration-300 transform hover:scale-105">
+                    <div class="w-16 h-16 mx-auto mb-4 rounded-full overflow-hidden border-4 border-lavender/30">
+                        <img src="https://images.unsplash.com/photo-1607083206869-4c7672e72a8a?w=100&h=100&fit=crop" 
+                             alt="Easy returns" 
+                             class="w-full h-full object-cover">
+                    </div>
+                    <h3 class="text-xl font-playful font-bold text-fairy-purple mb-2">Easy Returns</h3>
+                    <p class="text-fairy-purple font-cute">30-day hassle-free returns policy 📦</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Testimonials Section -->
+    <section class="py-16 bg-gradient-to-br from-lavender/20 to-sky-blue/20">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <h2 class="text-4xl font-playful font-bold text-fairy-purple mb-4">💕 Happy Parents & Princesses 💕</h2>
+                <p class="text-lg text-fairy-purple font-cute">See what families are saying about our magical dresses</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="bg-white/90 backdrop-blur-sm rounded-3xl p-6 shadow-lg border-2 border-princess-pink/20 hover:shadow-xl transition-all duration-300">
+                    <div class="flex items-center mb-4">
+                        <img src="https://images.unsplash.com/photo-1494790108755-2616c669c494?w=60&h=60&fit=crop&crop=face" 
+                             alt="Sarah M." 
+                             class="w-12 h-12 rounded-full border-2 border-princess-pink/30">
+                        <div class="ml-3">
+                            <h4 class="font-playful font-bold text-fairy-purple">Sarah M.</h4>
+                            <div class="flex text-sunshine-yellow">⭐⭐⭐⭐⭐</div>
+                        </div>
+                    </div>
+                    <p class="text-fairy-purple font-cute italic">"My daughter absolutely loves her princess dress! The quality is amazing and she feels so special wearing it. Worth every penny!"</p>
+                </div>
+
+                <div class="bg-white/90 backdrop-blur-sm rounded-3xl p-6 shadow-lg border-2 border-fairy-purple/20 hover:shadow-xl transition-all duration-300">
+                    <div class="flex items-center mb-4">
+                        <img src="https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=60&h=60&fit=crop&crop=face" 
+                             alt="Emily R." 
+                             class="w-12 h-12 rounded-full border-2 border-fairy-purple/30">
+                        <div class="ml-3">
+                            <h4 class="font-playful font-bold text-fairy-purple">Emily R.</h4>
+                            <div class="flex text-sunshine-yellow">⭐⭐⭐⭐⭐</div>
+                        </div>
+                    </div>
+                    <p class="text-fairy-purple font-cute italic">"Fast shipping and beautiful packaging! My little princess wore her dress to her birthday party and got so many compliments. Highly recommend!"</p>
+                </div>
+
+                <div class="bg-white/90 backdrop-blur-sm rounded-3xl p-6 shadow-lg border-2 border-magic-blue/20 hover:shadow-xl transition-all duration-300">
+                    <div class="flex items-center mb-4">
+                        <img src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=60&h=60&fit=crop&crop=face" 
+                             alt="Jessica L." 
+                             class="w-12 h-12 rounded-full border-2 border-magic-blue/30">
+                        <div class="ml-3">
+                            <h4 class="font-playful font-bold text-fairy-purple">Jessica L.</h4>
+                            <div class="flex text-sunshine-yellow">⭐⭐⭐⭐⭐</div>
+                        </div>
+                    </div>
+                    <p class="text-fairy-purple font-cute italic">"The customer service is exceptional! They helped me find the perfect size and the dress arrived exactly as described. My daughter is thrilled!"</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Products Section -->
+    <section id="products" class="py-20 bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 relative overflow-hidden">
+        <!-- Background decorations -->
+        <div class="absolute inset-0 opacity-5">
+            <div class="absolute top-20 left-1/4 text-9xl text-princess-pink transform rotate-12">👗</div>
+            <div class="absolute bottom-20 right-1/4 text-8xl text-magic-blue transform -rotate-12">🎀</div>
+        </div>
+
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center mb-16">
+                <h2 class="text-5xl lg:text-6xl font-playful font-bold rainbow-text mb-6">✨ Magical Dress Collection ✨</h2>
+                <p class="text-xl text-fairy-purple max-w-3xl mx-auto font-cute font-medium mb-8">
+                    Every dress is specially designed to make your little princess feel magical, confident, and absolutely beautiful! 
+                    From birthday parties to everyday adventures! 🌟👑
+                </p>
+
+                <!-- Filters & Size Guide -->
+                <div class="flex flex-wrap justify-center gap-4 mb-8">
+                    <button id="sizeGuideBtn" class="bg-white/80 backdrop-blur-sm border-2 border-princess-pink/30 text-fairy-purple px-6 py-3 rounded-full font-playful font-bold hover:bg-princess-pink hover:text-white transition-all duration-300">
+                        📏 Size Guide
+                    </button>
+                    <div class="flex flex-wrap gap-2">
+                        <button class="filter-btn active bg-gradient-to-r from-princess-pink to-fairy-purple text-white px-4 py-2 rounded-full font-cute font-medium" data-filter="all">All Dresses</button>
+                        <button class="filter-btn bg-white/80 text-fairy-purple px-4 py-2 rounded-full font-cute font-medium border-2 border-princess-pink/20 hover:bg-princess-pink hover:text-white transition-all" data-filter="Princess Dresses">👑 Princess</button>
+                        <button class="filter-btn bg-white/80 text-fairy-purple px-4 py-2 rounded-full font-cute font-medium border-2 border-princess-pink/20 hover:bg-princess-pink hover:text-white transition-all" data-filter="Fantasy Dresses">🦄 Fantasy</button>
+                        <button class="filter-btn bg-white/80 text-fairy-purple px-4 py-2 rounded-full font-cute font-medium border-2 border-princess-pink/20 hover:bg-princess-pink hover:text-white transition-all" data-filter="Party Dresses">🎉 Party</button>
+                        <button class="filter-btn bg-white/80 text-fairy-purple px-4 py-2 rounded-full font-cute font-medium border-2 border-princess-pink/20 hover:bg-princess-pink hover:text-white transition-all" data-filter="Casual Dresses">🌻 Casual</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="productGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-12">
+                <!-- Products will be loaded here -->
+            </div>
+
+            <div class="text-center">
+                <button class="bg-gradient-to-r from-princess-pink via-fairy-purple to-magic-blue text-white px-12 py-4 rounded-full font-playful font-bold text-xl hover:shadow-2xl transform hover:scale-105 transition-all duration-300">
+                    🌈 See All Magical Dresses 🌈
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Cart Sidebar -->
+    <div id="cartSidebar" class="fixed inset-y-0 right-0 z-50 w-96 bg-gradient-to-br from-pink-50 to-purple-50 shadow-2xl transform translate-x-full transition-transform duration-300 ease-in-out border-l-4 border-princess-pink">
+        <div class="flex flex-col h-full">
+            <div class="flex items-center justify-between p-6 border-b-2 border-princess-pink/20 bg-white/80">
+                <div class="flex items-center space-x-2">
+                    <span class="text-2xl">🛍️</span>
+                    <h3 class="text-xl font-playful font-bold text-fairy-purple">Magic Cart</h3>
+                    <span class="text-2xl">✨</span>
+                </div>
+                <button id="closeCart" class="p-2 text-fairy-purple hover:text-princess-pink transform hover:scale-110 transition-all">
+                    <span class="text-2xl">❌</span>
+                </button>
+            </div>
+            
+            <div id="cartItems" class="flex-1 overflow-y-auto p-6">
+                <div id="emptyCart" class="text-center py-12">
+                    <div class="text-6xl mb-4">🛒</div>
+                    <p class="text-fairy-purple font-playful font-medium text-lg mb-4">Your magic cart is empty!</p>
+                    <p class="text-fairy-purple font-cute">Add some beautiful dresses to get started! 👗✨</p>
+                </div>
+            </div>
+            
+            <div id="cartFooter" class="border-t-2 border-princess-pink/20 p-6 bg-white/80 hidden">
+                <div class="flex justify-between text-xl font-playful font-bold mb-4 text-fairy-purple">
+                    <span>🌟 Total Magic:</span>
+                    <span id="cartTotal" class="text-princess-pink">$0.00</span>
+                </div>
+                <button id="checkoutBtn" class="w-full bg-gradient-to-r from-princess-pink to-fairy-purple text-white py-4 rounded-full font-playful font-bold text-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300">
+                    ✨ Checkout Magic ✨
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart Overlay -->
+    <div id="cartOverlay" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden"></div>
+
+    <!-- Size Guide Modal -->
+    <div id="sizeGuideModal" class="fixed inset-0 z-60 hidden">
+        <div class="fixed inset-0 bg-black bg-opacity-50"></div>
+        <div class="fixed inset-0 flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto border-4 border-princess-pink">
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-2xl font-playful font-bold text-fairy-purple">📏 Princess Size Guide</h2>
+                        <button id="closeSizeGuide" class="text-fairy-purple hover:text-princess-pink text-2xl">×</button>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="bg-gradient-to-r from-princess-pink/10 to-fairy-purple/10 rounded-xl p-4 border-2 border-princess-pink/20">
+                            <h3 class="font-playful font-bold text-fairy-purple mb-3">👑 How to Measure Your Princess</h3>
+                            <div class="grid md:grid-cols-2 gap-4 text-sm font-cute text-fairy-purple">
+                                <div>
+                                    <strong>Chest:</strong> Measure around the fullest part of the chest
+                                </div>
+                                <div>
+                                    <strong>Waist:</strong> Measure around the natural waistline
+                                </div>
+                                <div>
+                                    <strong>Length:</strong> From shoulder to desired hem length
+                                </div>
+                                <div>
+                                    <strong>Age:</strong> Use as a general guide only
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm font-cute">
+                                <thead>
+                                    <tr class="bg-princess-pink/20 text-fairy-purple font-bold">
+                                        <th class="p-3 text-left">Size</th>
+                                        <th class="p-3 text-left">Age</th>
+                                        <th class="p-3 text-left">Chest (inches)</th>
+                                        <th class="p-3 text-left">Waist (inches)</th>
+                                        <th class="p-3 text-left">Length (inches)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-fairy-purple">
+                                    <tr class="border-b border-princess-pink/10">
+                                        <td class="p-3 font-bold">2T</td>
+                                        <td class="p-3">2 years</td>
+                                        <td class="p-3">20-21</td>
+                                        <td class="p-3">19.5-20</td>
+                                        <td class="p-3">16-17</td>
+                                    </tr>
+                                    <tr class="border-b border-princess-pink/10">
+                                        <td class="p-3 font-bold">3T</td>
+                                        <td class="p-3">3 years</td>
+                                        <td class="p-3">21-22</td>
+                                        <td class="p-3">20-20.5</td>
+                                        <td class="p-3">17-18</td>
+                                    </tr>
+                                    <tr class="border-b border-princess-pink/10">
+                                        <td class="p-3 font-bold">4T</td>
+                                        <td class="p-3">4 years</td>
+                                        <td class="p-3">22-23</td>
+                                        <td class="p-3">20.5-21</td>
+                                        <td class="p-3">18-19</td>
+                                    </tr>
+                                    <tr class="border-b border-princess-pink/10">
+                                        <td class="p-3 font-bold">5T</td>
+                                        <td class="p-3">5 years</td>
+                                        <td class="p-3">23-24</td>
+                                        <td class="p-3">21-21.5</td>
+                                        <td class="p-3">19-20</td>
+                                    </tr>
+                                    <tr class="border-b border-princess-pink/10">
+                                        <td class="p-3 font-bold">6</td>
+                                        <td class="p-3">6 years</td>
+                                        <td class="p-3">24-25</td>
+                                        <td class="p-3">21.5-22</td>
+                                        <td class="p-3">20-21</td>
+                                    </tr>
+                                    <tr class="border-b border-princess-pink/10">
+                                        <td class="p-3 font-bold">7</td>
+                                        <td class="p-3">7 years</td>
+                                        <td class="p-3">25-26</td>
+                                        <td class="p-3">22-22.5</td>
+                                        <td class="p-3">21-22</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="p-3 font-bold">8</td>
+                                        <td class="p-3">8 years</td>
+                                        <td class="p-3">26-27</td>
+                                        <td class="p-3">22.5-23</td>
+                                        <td class="p-3">22-23</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="bg-sunshine-yellow/20 rounded-xl p-4 border-2 border-sunshine-yellow/30">
+                            <p class="text-fairy-purple font-cute text-center">
+                                <strong>💡 Pro Tip:</strong> When in doubt, size up! Growing princesses need room to twirl and play! 
+                                Contact us for personalized sizing help! 💌
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div id="checkoutModal" class="fixed inset-0 z-60 hidden">
+        <div class="fixed inset-0 bg-black bg-opacity-50"></div>
+        <div class="fixed inset-0 flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto border-4 border-princess-pink">
+                <div class="p-6">
+                    <div class="text-center mb-6">
+                        <div class="text-4xl mb-2">🎉</div>
+                        <h2 class="text-2xl font-playful font-bold text-fairy-purple">Complete Your Magic Order!</h2>
+                        <p class="text-fairy-purple font-cute">Just a few more steps to get your beautiful dress!</p>
+                    </div>
+
+                    <form id="checkoutForm" class="space-y-4">
+                        <div>
+                            <label class="block text-fairy-purple font-playful font-medium mb-2">👑 Princess Name</label>
+                            <input type="text" id="customerName" required class="w-full p-3 border-2 border-princess-pink/30 rounded-xl focus:border-princess-pink focus:outline-none font-cute">
+                        </div>
+
+                        <div>
+                            <label class="block text-fairy-purple font-playful font-medium mb-2">📧 Parent's Email</label>
+                            <input type="email" id="customerEmail" required class="w-full p-3 border-2 border-princess-pink/30 rounded-xl focus:border-princess-pink focus:outline-none font-cute">
+                        </div>
+
+                        <div>
+                            <label class="block text-fairy-purple font-playful font-medium mb-2">🏠 Magic Castle Address</label>
+                            <textarea id="customerAddress" required class="w-full p-3 border-2 border-princess-pink/30 rounded-xl focus:border-princess-pink focus:outline-none font-cute h-20"></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-fairy-purple font-playful font-medium mb-2">💳 Payment Method</label>
+                            <select id="paymentMethod" required class="w-full p-3 border-2 border-princess-pink/30 rounded-xl focus:border-princess-pink focus:outline-none font-cute">
+                                <option value="">Choose payment method</option>
+                                <option value="credit">💳 Credit Card</option>
+                                <option value="paypal">🅿️ PayPal</option>
+                                <option value="apple">🍎 Apple Pay</option>
+                            </select>
+                        </div>
+
+                        <div class="bg-gradient-to-r from-princess-pink/10 to-fairy-purple/10 rounded-xl p-4 border-2 border-princess-pink/20">
+                            <h3 class="font-playful font-bold text-fairy-purple mb-2">📦 Order Summary</h3>
+                            <div id="orderSummary" class="space-y-2 text-sm font-cute text-fairy-purple">
+                                <!-- Order items will be populated here -->
+                            </div>
+                            <div class="border-t-2 border-princess-pink/20 pt-2 mt-2">
+                                <div class="flex justify-between font-playful font-bold text-lg text-fairy-purple">
+                                    <span>Total:</span>
+                                    <span id="modalTotal" class="text-princess-pink">$0.00</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex space-x-3 pt-4">
+                            <button type="button" id="cancelCheckout" class="flex-1 border-2 border-princess-pink text-princess-pink py-3 rounded-full font-playful font-bold hover:bg-princess-pink hover:text-white transition-all">
+                                Cancel
+                            </button>
+                            <button type="submit" class="flex-1 bg-gradient-to-r from-princess-pink to-fairy-purple text-white py-3 rounded-full font-playful font-bold hover:shadow-xl transform hover:scale-105 transition-all">
+                                ✨ Place Order ✨
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-gradient-to-br from-fairy-purple to-magic-blue text-white py-16 relative overflow-hidden">
+        <!-- Background decorations -->
+        <div class="absolute inset-0 opacity-10">
+            <div class="absolute top-10 left-10 text-6xl">🌟</div>
+            <div class="absolute top-20 right-20 text-5xl">🦄</div>
+            <div class="absolute bottom-20 left-20 text-4xl">🎀</div>
+            <div class="absolute bottom-10 right-10 text-6xl">👑</div>
+        </div>
+
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-12 mb-12">
+                <!-- Brand Section -->
+                <div class="text-center md:text-left">
+                    <div class="flex items-center justify-center md:justify-start space-x-3 mb-4">
+                        <div class="h-12 w-12 rounded-full bg-white flex items-center justify-center sparkle">
+                            <span class="text-2xl">👑</span>
+                        </div>
+                        <div>
+                            <h3 class="text-2xl font-playful font-bold">Little Princess</h3>
+                            <p class="text-sm">Boutique</p>
+                        </div>
+                    </div>
+                    <p class="font-cute text-white/90 mb-4">
+                        ✨ Making every little girl's dreams come true with magical dresses that sparkle with joy and wonder! 🌟
+                    </p>
+                    <div class="flex justify-center md:justify-start space-x-4">
+                        <button class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors">
+                            <span class="text-lg">📘</span>
+                        </button>
+                        <button class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors">
+                            <span class="text-lg">📷</span>
+                        </button>
+                        <button class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors">
+                            <span class="text-lg">🐦</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Links -->
+                <div class="text-center">
+                    <h4 class="text-xl font-playful font-bold mb-4">🌈 Quick Links</h4>
+                    <ul class="space-y-2 font-cute">
+                        <li><a href="#home" class="hover:text-sunshine-yellow transition-colors">🏠 Home</a></li>
+                        <li><a href="#products" class="hover:text-sunshine-yellow transition-colors">👗 All Dresses</a></li>
+                        <li><a href="#" class="hover:text-sunshine-yellow transition-colors">📏 Size Guide</a></li>
+                        <li><a href="#" class="hover:text-sunshine-yellow transition-colors">🎁 Gift Cards</a></li>
+                        <li><a href="#" class="hover:text-sunshine-yellow transition-colors">📞 Contact Us</a></li>
+                    </ul>
+                </div>
+
+                <!-- Contact Info -->
+                <div class="text-center">
+                    <h4 class="text-xl font-playful font-bold mb-4">💌 Get in Touch</h4>
+                    <div class="space-y-3 font-cute">
+                        <div class="flex items-center justify-center space-x-2">
+                            <span>📧</span>
+                            <span>hello@littleprincess.com</span>
+                        </div>
+                        <div class="flex items-center justify-center space-x-2">
+                            <span>📞</span>
+                            <span>1-800-PRINCESS</span>
+                        </div>
+                        <div class="flex items-center justify-center space-x-2">
+                            <span>🏰</span>
+                            <span>Magic Kingdom, Fairy Tale Lane</span>
+                        </div>
+                        <div class="bg-white/20 rounded-xl p-4 mt-4">
+                            <p class="font-playful font-bold mb-2">📬 Newsletter Magic!</p>
+                            <p class="text-sm mb-3">Get updates on new magical collections!</p>
+                            <div class="flex space-x-2">
+                                <input type="email" placeholder="Your email" class="flex-1 px-3 py-2 rounded-full text-fairy-purple font-cute text-sm">
+                                <button class="bg-sunshine-yellow text-fairy-purple px-4 py-2 rounded-full font-playful font-bold text-sm hover:shadow-lg transform hover:scale-105 transition-all">
+                                    ✨ Join
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Section -->
+            <div class="border-t border-white/20 pt-8 text-center">
+                <p class="font-cute text-white/90">
+                    © 2024 Little Princess Boutique. Made with 💖 for little princesses everywhere! ✨
+                </p>
+                <p class="font-cute text-white/70 text-sm mt-2">
+                    All dresses are made with love, care, and a sprinkle of magic! 🌟
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>

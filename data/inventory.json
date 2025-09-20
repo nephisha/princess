@@ -1,0 +1,50 @@
+{
+  "products": [
+    {
+      "id": "sample-dress-001",
+      "name": "Sample Dress 001",
+      "price": 0,
+      "description": "Beautiful sample dress 001 perfect for special occasions.",
+      "category": "Party Dresses",
+      "sizes": [
+        "2T",
+        "3T",
+        "4T",
+        "5T",
+        "6",
+        "7",
+        "8"
+      ],
+      "colors": [
+        "Pink",
+        "Blue",
+        "White"
+      ],
+      "images": [
+        "/products/sample-dress-001-main.jpg"
+      ],
+      "stock": {
+        "6": 0,
+        "7": 0,
+        "8": 0,
+        "2T": 0,
+        "3T": 0,
+        "4T": 0,
+        "5T": 0
+      },
+      "ageRange": "2-8 years",
+      "material": "Cotton blend",
+      "careInstructions": "Machine wash cold, hang dry",
+      "featured": false,
+      "createdAt": "2025-09-17T16:25:38.655Z",
+      "updatedAt": "2025-09-17T16:25:38.655Z"
+    }
+  ],
+  "categories": [
+    "Party Dresses",
+    "Casual Dresses",
+    "Formal Dresses",
+    "Summer Dresses"
+  ],
+  "lastUpdated": "2025-09-17T16:25:38.655Z"
+}
