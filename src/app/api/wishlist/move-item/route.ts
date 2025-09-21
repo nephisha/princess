@@ -1,13 +1,13 @@
 import { NextRequest } from "next/server"
 import { WishlistService } from "@/lib/services/wishlist-service"
-import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse, createValidationErrorResponse } from "@/lib/api-middleware"
+import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse, createValidationErrorResponse, AuthenticatedRequest } from "@/lib/api-middleware"
 import { validateAndSanitize, moveWishlistItemSchema, formatValidationErrors } from "@/lib/validation"
 
 // POST /api/wishlist/move-item - Move item between wishlists
-async function handlePost(request: NextRequest & { user: any }) {
+async function handlePost(request: AuthenticatedRequest) {
   try {
     const body = await request.json()
-    
+
     const validation = validateAndSanitize(moveWishlistItemSchema, body)
     if (!validation.success) {
       return createValidationErrorResponse(formatValidationErrors(validation.errors))
@@ -29,7 +29,7 @@ async function handlePost(request: NextRequest & { user: any }) {
       return createErrorResponse('Destination wishlist not found', 404)
     }
 
-    if (fromWishlist.customerId !== request.user.id || toWishlist.customerId !== request.user.id) {
+    if (fromWishlist.customerId !== request.user?.id || toWishlist.customerId !== request.user?.id) {
       return createErrorResponse('Access denied', 403)
     }
 

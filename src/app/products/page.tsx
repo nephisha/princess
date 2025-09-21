@@ -1,24 +1,127 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Filter, Grid, List, Search } from 'lucide-react'
+import { Filter, Grid, List, Search, AlertCircle, RefreshCw } from 'lucide-react'
 import { ProductCard } from '@/components/product-card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { sampleProducts, categories } from '@/lib/data'
+
+interface ProductsState {
+  products: any[]
+  categories: string[]
+  loading: boolean
+  error: string | null
+  total: number
+  page: number
+  hasMore: boolean
+}
 
 export default function ProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
-
-  const filteredProducts = sampleProducts.filter(product => {
-    const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory
-    const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (product.description && product.description.toLowerCase().includes(searchQuery.toLowerCase()))
-    return matchesCategory && matchesSearch
+  const [productsState, setProductsState] = useState<ProductsState>({
+    products: [],
+    categories: ['All'],
+    loading: true,
+    error: null,
+    total: 0,
+    page: 1,
+    hasMore: false
   })
+
+  // Fetch products from API
+  const fetchProducts = async (category?: string, search?: string, page: number = 1) => {
+    try {
+      setProductsState(prev => ({ ...prev, loading: true, error: null }))
+
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: '20',
+        includeInventory: 'true'
+      })
+
+      if (category && category !== 'All') {
+        params.append('category', category)
+      }
+
+      if (search) {
+        params.append('search', search)
+      }
+
+      const response = await fetch(`/api/products?${params}`)
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to fetch products')
+      }
+
+      if (data.success) {
+        setProductsState(prev => ({
+          ...prev,
+          products: data.products || [],
+          total: data.total || 0,
+          page: data.page || 1,
+          hasMore: data.hasMore || false,
+          loading: false
+        }))
+      } else {
+        throw new Error(data.message || 'Failed to fetch products')
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error)
+      setProductsState(prev => ({
+        ...prev,
+        loading: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch products'
+      }))
+    }
+  }
+
+  // Fetch categories from API
+  const fetchCategories = async () => {
+    try {
+      const response = await fetch('/api/products')
+      const data = await response.json()
+
+      if (data.success && data.products) {
+        const uniqueCategories = ['All', ...new Set(data.products.map((p: any) => p.category))] as string[]
+        setProductsState(prev => ({
+          ...prev,
+          categories: uniqueCategories
+        }))
+      }
+    } catch (error) {
+      console.error('Error fetching categories:', error)
+    }
+  }
+
+  // Initial load
+  useEffect(() => {
+    fetchProducts()
+    fetchCategories()
+  }, [])
+
+  // Handle category change
+  useEffect(() => {
+    fetchProducts(selectedCategory, searchQuery)
+  }, [selectedCategory])
+
+  // Handle search with debounce
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      fetchProducts(selectedCategory, searchQuery)
+    }, 500)
+
+    return () => clearTimeout(timeoutId)
+  }, [searchQuery])
+
+  const handleRetry = () => {
+    fetchProducts(selectedCategory, searchQuery)
+  }
+
+  const { products, categories, loading, error, total } = productsState
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-yellow-50 relative overflow-hidden">
@@ -111,43 +214,107 @@ export default function ProductsPage() {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          <div className="text-fairy-purple font-cute text-lg">
-            <span>✨ Showing {filteredProducts.length} of {sampleProducts.length} magical dresses ✨</span>
-            {selectedCategory !== 'All Collections' && (
-              <Badge className="ml-2 bg-gradient-to-r from-sunshine-yellow to-peach text-fairy-purple font-playful font-bold">
-                {selectedCategory}
-              </Badge>
-            )}
-          </div>
+          {loading ? (
+            <div className="text-fairy-purple font-cute text-lg">
+              <span>✨ Loading magical dresses... ✨</span>
+            </div>
+          ) : error ? (
+            <div className="text-red-500 font-cute text-lg">
+              <span>😢 Oops! Something went wrong</span>
+            </div>
+          ) : (
+            <div className="text-fairy-purple font-cute text-lg">
+              <span>✨ Showing {products.length} of {total} magical dresses ✨</span>
+              {selectedCategory !== 'All' && (
+                <Badge className="ml-2 bg-gradient-to-r from-sunshine-yellow to-peach text-fairy-purple font-playful font-bold">
+                  {selectedCategory}
+                </Badge>
+              )}
+            </div>
+          )}
         </motion.div>
+
+        {/* Error State */}
+        {error && (
+          <motion.div
+            className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border-2 border-red-200 mb-8"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+          >
+            <div className="text-6xl mb-4">😢</div>
+            <h3 className="text-2xl font-playful font-bold text-red-600 mb-2">
+              Oops! Something went wrong
+            </h3>
+            <p className="text-red-500 font-cute mb-6">
+              {error}
+            </p>
+            <Button
+              onClick={handleRetry}
+              className="bg-gradient-to-r from-princess-pink to-fairy-purple text-white font-playful font-bold rounded-full px-8 py-3 hover:shadow-lg transition-all duration-300"
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Try Again
+            </Button>
+          </motion.div>
+        )}
+
+        {/* Loading State */}
+        {loading && (
+          <motion.div
+            className={`grid gap-6 ${viewMode === 'grid'
+              ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+              : 'grid-cols-1'
+              }`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.3 }}
+          >
+            {Array.from({ length: 8 }).map((_, index) => (
+              <motion.div
+                key={`skeleton-${index}`}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+              >
+                <ProductCard
+                  product={{}}
+                  isLoading={true}
+                  className={viewMode === 'list' ? 'flex flex-row' : ''}
+                />
+              </motion.div>
+            ))}
+          </motion.div>
+        )}
 
         {/* Products Grid */}
-        <motion.div
-          className={`grid gap-6 ${viewMode === 'grid'
-            ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-            : 'grid-cols-1'
-            }`}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
-        >
-          {filteredProducts.map((product, index) => (
-            <motion.div
-              key={product.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
-            >
-              <ProductCard
-                product={product}
-                className={viewMode === 'list' ? 'flex flex-row' : ''}
-              />
-            </motion.div>
-          ))}
-        </motion.div>
+        {!loading && !error && (
+          <motion.div
+            className={`grid gap-6 ${viewMode === 'grid'
+              ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+              : 'grid-cols-1'
+              }`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.3 }}
+          >
+            {products.map((product, index) => (
+              <motion.div
+                key={product.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+              >
+                <ProductCard
+                  product={product}
+                  className={viewMode === 'list' ? 'flex flex-row' : ''}
+                />
+              </motion.div>
+            ))}
+          </motion.div>
+        )}
 
         {/* No Results */}
-        {filteredProducts.length === 0 && (
+        {!loading && !error && products.length === 0 && (
           <motion.div
             className="text-center py-12 bg-white/80 backdrop-blur-sm rounded-3xl border-2 border-princess-pink/20"
             initial={{ opacity: 0 }}
@@ -163,7 +330,7 @@ export default function ProductsPage() {
             <Button
               onClick={() => {
                 setSearchQuery('')
-                setSelectedCategory('All Collections')
+                setSelectedCategory('All')
               }}
               className="bg-gradient-to-r from-princess-pink to-fairy-purple text-white font-playful font-bold rounded-full px-8 py-3 hover:shadow-lg transition-all duration-300"
             >

@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { 
-  Package, 
-  Truck, 
-  CheckCircle, 
-  XCircle, 
-  ArrowLeft, 
+import {
+  Package,
+  Truck,
+  CheckCircle,
+  XCircle,
+  ArrowLeft,
   Copy,
   MapPin,
   CreditCard,
@@ -95,44 +95,45 @@ interface Order {
   statusHistory: StatusHistoryItem[]
 }
 
-export default function OrderDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+export default function OrderDetailsPage({ params }: { params: { id: string } }) {
   const { data: session, status } = useSession()
   const router = useRouter()
   const [order, setOrder] = useState<Order | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [reordering, setReordering] = useState(false)
-  const [resolvedParams, setResolvedParams] = useState<{ id: string } | null>(null)
 
   useEffect(() => {
-    params.then(setResolvedParams)
-  }, [params])
-
-  useEffect(() => {
-    if (status === "loading" || !resolvedParams) return
+    if (status === "loading") return
     if (!session) {
       router.push("/auth/signin?callbackUrl=/account/orders")
       return
     }
     fetchOrder()
-  }, [session, status, router, resolvedParams])
+  }, [session, status, router, params.id])
 
   const fetchOrder = async () => {
-    if (!resolvedParams) return
-    
     try {
-      const response = await fetch(`/api/orders/${resolvedParams.id}`)
+      const response = await fetch(`/api/customers/orders/${params.id}`)
       if (!response.ok) {
         if (response.status === 404) {
           setError("Order not found")
+        } else if (response.status === 403) {
+          setError("Access denied - this order doesn't belong to you")
+        } else if (response.status === 401) {
+          setError("Please sign in to view order details")
         } else {
           throw new Error("Failed to fetch order")
         }
         return
       }
-      
+
       const data = await response.json()
-      setOrder(data.order)
+      if (data.success && data.order) {
+        setOrder(data.order)
+      } else {
+        setError(data.error || "Failed to load order details")
+      }
     } catch (error) {
       console.error("Error fetching order:", error)
       setError("Failed to load order details")
@@ -142,24 +143,24 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
   }
 
   const handleReorder = async () => {
-    if (!order || !resolvedParams) return
-    
+    if (!order || !params) return
+
     setReordering(true)
     try {
-      const response = await fetch(`/api/orders/${resolvedParams.id}/reorder`, {
+      const response = await fetch(`/api/customers/orders/${params.id}/reorder`, {
         method: 'POST',
       })
-      
+
       if (!response.ok) {
         throw new Error('Failed to process reorder')
       }
-      
+
       const data = await response.json()
-      
+
       if (data.success) {
         // Show success message
         alert(data.message)
-        
+
         // For now, redirect to products page
         // In a real implementation, you'd add items to cart and redirect to cart
         router.push('/products')
@@ -282,7 +283,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Orders
           </Link>
-          
+
           <div className="flex items-center justify-between">
             <div>
               <div className="flex items-center space-x-4">
@@ -309,7 +310,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                 })}
               </p>
             </div>
-            
+
             <div className="flex items-center space-x-4">
               <Badge className={getStatusColor(order.status)}>
                 {getStatusIcon(order.status)}
@@ -329,7 +330,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
             {/* Order Status Timeline */}
             <div className="bg-white shadow rounded-lg p-6">
               <h2 className="text-lg font-medium text-gray-900 mb-6">Order Status</h2>
-              
+
               {/* Tracking Number */}
               {order.trackingNumber && (
                 <div className="mb-6 p-4 bg-blue-50 rounded-lg">
@@ -357,9 +358,8 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
               <div className="space-y-4">
                 {order.statusHistory.map((history, index) => (
                   <div key={history.id} className="flex items-start space-x-4">
-                    <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
-                      index === 0 ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-600'
-                    }`}>
+                    <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${index === 0 ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-600'
+                      }`}>
                       {getStatusIcon(history.status)}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -405,7 +405,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                   Reorder
                 </Button>
               </div>
-              
+
               <div className="space-y-6">
                 {order.items.map((item) => (
                   <div key={item.id} className="flex items-start space-x-4 pb-6 border-b border-gray-200 last:border-b-0 last:pb-0">
@@ -424,9 +424,9 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                         </div>
                       )}
                     </div>
-                    
+
                     <div className="flex-1 min-w-0">
-                      <Link 
+                      <Link
                         href={`/products/${item.product.id}`}
                         className="text-lg font-medium text-gray-900 hover:text-indigo-600"
                       >
@@ -443,7 +443,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                         {item.color && <span>Color: {item.color}</span>}
                       </div>
                     </div>
-                    
+
                     <div className="text-right">
                       <p className="text-lg font-medium text-gray-900">
                         ${item.totalPrice.toFixed(2)}
@@ -463,27 +463,27 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
             {/* Order Summary */}
             <div className="bg-white shadow rounded-lg p-6">
               <h3 className="text-lg font-medium text-gray-900 mb-4">Order Summary</h3>
-              
+
               <div className="space-y-3">
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Subtotal</span>
                   <span className="text-gray-900">${order.subtotalAmount.toFixed(2)}</span>
                 </div>
-                
+
                 {order.taxAmount > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-600">Tax</span>
                     <span className="text-gray-900">${order.taxAmount.toFixed(2)}</span>
                   </div>
                 )}
-                
+
                 {order.shippingAmount > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-600">Shipping</span>
                     <span className="text-gray-900">${order.shippingAmount.toFixed(2)}</span>
                   </div>
                 )}
-                
+
                 <div className="border-t border-gray-200 pt-3">
                   <div className="flex justify-between">
                     <span className="text-base font-medium text-gray-900">Total</span>
@@ -501,7 +501,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                 <MapPin className="h-5 w-5 mr-2" />
                 Shipping Address
               </h3>
-              
+
               <div className="text-sm text-gray-600 space-y-1">
                 <p className="font-medium text-gray-900">
                   {order.shippingAddress.firstName} {order.shippingAddress.lastName}
@@ -526,7 +526,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
             {/* Customer Information */}
             <div className="bg-white shadow rounded-lg p-6">
               <h3 className="text-lg font-medium text-gray-900 mb-4">Customer Information</h3>
-              
+
               <div className="space-y-3 text-sm">
                 <div>
                   <span className="text-gray-600">Name:</span>

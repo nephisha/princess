@@ -1,68 +1,102 @@
-import { NextRequest } from 'next/server';
-import { OrderService } from '@/lib/services/order-service';
-import { 
-  createAdminHandler, 
-  createSuccessResponse, 
-  createValidationErrorResponse, 
-  createErrorResponse,
-  AuthenticatedRequest 
-} from '@/lib/api-middleware';
-import { 
-  orderFiltersSchema,
-  validateAndSanitize, 
-  formatValidationErrors 
-} from '@/lib/validation';
-import { z } from 'zod';
+import { NextRequest, NextResponse } from 'next/server';
+import { createAdminHandler, createSuccessResponse, createErrorResponse } from '@/lib/api-middleware';
+import { prisma } from '@/lib/database';
 
-// GET - Fetch all orders for admin with enhanced filtering
-const getHandler = createAdminHandler(async (request: AuthenticatedRequest) => {
+// GET - Fetch all orders for admin
+const getHandler = createAdminHandler(async (request: NextRequest) => {
   try {
     const { searchParams } = new URL(request.url);
-    
-    // Parse query parameters with admin-specific options
-    const queryParams = {
-      status: searchParams.get('status') || undefined,
-      paymentStatus: searchParams.get('paymentStatus') || undefined,
-      customerEmail: searchParams.get('customerEmail') || undefined,
-      orderNumber: searchParams.get('orderNumber') || undefined,
-      dateFrom: searchParams.get('dateFrom') || undefined,
-      dateTo: searchParams.get('dateTo') || undefined,
-      page: searchParams.get('page') || '1',
-      limit: searchParams.get('limit') || '50', // Higher default limit for admin
-    };
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = parseInt(searchParams.get('limit') || '50');
+    const status = searchParams.get('status');
+    const paymentStatus = searchParams.get('paymentStatus');
 
-    // Validate query parameters
-    let filters;
-    try {
-      filters = orderFiltersSchema.parse(queryParams);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return createValidationErrorResponse(formatValidationErrors(error));
-      }
-      return createErrorResponse('Invalid query parameters', 400);
+    // Build where clause
+    const where: any = {};
+    if (status) {
+      where.status = status;
+    }
+    if (paymentStatus) {
+      where.paymentStatus = paymentStatus;
     }
 
-    // Get orders with filtering and pagination
-    const result = await OrderService.getOrders(filters);
+    // Get orders with pagination
+    const [orders, total] = await Promise.all([
+      prisma.order.findMany({
+        where,
+        include: {
+          items: {
+            include: {
+              product: {
+                select: {
+                  id: true,
+                  name: true,
+                  images: true,
+                },
+              },
+            },
+          },
+          customerOrder: {
+            include: {
+              customer: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  email: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.order.count({ where }),
+    ]);
 
-    // Get order statistics for admin dashboard
-    const stats = await OrderService.getOrderStats(filters.dateFrom, filters.dateTo);
+    // Transform orders for admin view
+    const transformedOrders = orders.map(order => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      customerEmail: order.customerEmail,
+      customerName: order.customerName,
+      totalAmount: order.totalAmount,
+      status: order.status,
+      paymentStatus: order.paymentStatus,
+      createdAt: order.createdAt,
+      itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+      items: order.items.map(item => ({
+        id: item.id,
+        productName: item.product.name,
+        productImage: Array.isArray(item.product.images) && item.product.images.length > 0 ? (item.product.images as string[])[0] : null,
+        quantity: item.quantity,
+        size: item.size,
+        color: item.color,
+        unitPrice: item.unitPrice,
+        totalPrice: item.totalPrice,
+      })),
+      customer: order.customerOrder?.customer ? {
+        id: order.customerOrder.customer.id,
+        name: `${order.customerOrder.customer.firstName} ${order.customerOrder.customer.lastName}`,
+        email: order.customerOrder.customer.email,
+      } : null,
+      shippingAddress: order.shippingAddress,
+      notes: order.notes,
+      trackingNumber: order.trackingNumber,
+      shippedAt: order.shippedAt,
+      deliveredAt: order.deliveredAt,
+    }));
 
     return createSuccessResponse({
       success: true,
-      orders: result.orders,
+      orders: transformedOrders,
       pagination: {
-        page: result.page,
-        limit: result.limit,
-        total: result.total,
-        totalPages: result.totalPages,
-      },
-      statistics: {
-        totalOrders: stats.totalOrders,
-        totalRevenue: stats.totalRevenue,
-        averageOrderValue: stats.averageOrderValue,
-        statusBreakdown: stats.statusBreakdown,
-        paymentStatusBreakdown: stats.paymentStatusBreakdown,
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit),
       },
     });
   } catch (error) {
@@ -71,4 +105,60 @@ const getHandler = createAdminHandler(async (request: AuthenticatedRequest) => {
   }
 });
 
-export { getHandler as GET };
+// PUT - Update order status (admin only)
+const putHandler = createAdminHandler(async (request: NextRequest) => {
+  try {
+    const { orderId, status, paymentStatus, trackingNumber, notes } = await request.json();
+
+    if (!orderId) {
+      return createErrorResponse('Order ID is required', 400);
+    }
+
+    const updateData: any = {};
+    if (status) updateData.status = status;
+    if (paymentStatus) updateData.paymentStatus = paymentStatus;
+    if (trackingNumber) updateData.trackingNumber = trackingNumber;
+    if (notes !== undefined) updateData.notes = notes;
+
+    // Add timestamp for status changes
+    if (status === 'SHIPPED' && !updateData.shippedAt) {
+      updateData.shippedAt = new Date();
+    }
+    if (status === 'DELIVERED' && !updateData.deliveredAt) {
+      updateData.deliveredAt = new Date();
+    }
+
+    const updatedOrder = await prisma.order.update({
+      where: { id: orderId },
+      data: updateData,
+      include: {
+        items: {
+          include: {
+            product: true,
+          },
+        },
+      },
+    });
+
+    // Create status history entry
+    await prisma.orderStatusHistory.create({
+      data: {
+        orderId: updatedOrder.id,
+        status: updatedOrder.status,
+        notes: notes || `Status updated to ${updatedOrder.status}`,
+        changedBy: 'admin', // In a real app, you'd use the admin's email
+      },
+    });
+
+    return createSuccessResponse({
+      success: true,
+      order: updatedOrder,
+      message: 'Order updated successfully',
+    });
+  } catch (error) {
+    console.error('Error updating order:', error);
+    return createErrorResponse('Failed to update order', 500);
+  }
+});
+
+export { getHandler as GET, putHandler as PUT };

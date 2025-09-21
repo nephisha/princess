@@ -15,6 +15,13 @@ export interface UpdateCustomerData extends Partial<CreateCustomerData> {
   id: string;
   emailVerified?: boolean;
   isActive?: boolean;
+  profilePicture?: string;
+}
+
+export interface ChangePasswordData {
+  customerId: string;
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface CreateAddressData {
@@ -89,7 +96,7 @@ export class CustomerService {
    */
   static async update(data: UpdateCustomerData): Promise<Customer> {
     const { id, password, ...updateData } = data;
-    
+
     const customerData: any = updateData;
 
     // Hash new password if provided
@@ -339,5 +346,52 @@ export class CustomerService {
 
     const customer = await prisma.customer.findFirst({ where });
     return !!customer;
+  }
+
+  /**
+   * Change customer password
+   */
+  static async changePassword(data: ChangePasswordData): Promise<Customer> {
+    const customer = await prisma.customer.findUnique({
+      where: { id: data.customerId },
+    });
+
+    if (!customer || !customer.passwordHash) {
+      throw new Error('Customer not found or no password set');
+    }
+
+    // Verify current password
+    const isCurrentPasswordValid = await bcrypt.compare(data.currentPassword, customer.passwordHash);
+    if (!isCurrentPasswordValid) {
+      throw new Error('Current password is incorrect');
+    }
+
+    // Hash new password
+    const newPasswordHash = await bcrypt.hash(data.newPassword, 12);
+
+    return await prisma.customer.update({
+      where: { id: data.customerId },
+      data: { passwordHash: newPasswordHash },
+    });
+  }
+
+  /**
+   * Update profile picture
+   */
+  static async updateProfilePicture(customerId: string, profilePictureUrl: string): Promise<Customer> {
+    return await prisma.customer.update({
+      where: { id: customerId },
+      data: { profilePicture: profilePictureUrl },
+    });
+  }
+
+  /**
+   * Remove profile picture
+   */
+  static async removeProfilePicture(customerId: string): Promise<Customer> {
+    return await prisma.customer.update({
+      where: { id: customerId },
+      data: { profilePicture: null },
+    });
   }
 }

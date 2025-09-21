@@ -5,14 +5,14 @@ import sanitizeHtmlLib from "sanitize-html"
 const DOMPurify = {
   sanitize: (input: string, options?: any) => {
     if (!input || typeof input !== 'string') return ''
-    
+
     // Convert DOMPurify options to sanitize-html options
     let sanitizeOptions: any = {}
-    
+
     if (options?.ALLOWED_TAGS) {
       sanitizeOptions.allowedTags = options.ALLOWED_TAGS
     }
-    
+
     if (options?.ALLOWED_ATTR) {
       sanitizeOptions.allowedAttributes = {}
       // Apply allowed attributes to all tags
@@ -22,7 +22,7 @@ const DOMPurify = {
         })
       }
     }
-    
+
     // Default safe configuration
     if (!options) {
       sanitizeOptions = {
@@ -30,14 +30,20 @@ const DOMPurify = {
         allowedAttributes: {}
       }
     }
-    
+
     return sanitizeHtmlLib(input, sanitizeOptions)
   }
 }
 
 // Common validation patterns
 const emailSchema = z.string().email("Invalid email address").max(255)
-const passwordSchema = z.string().min(6, "Password must be at least 6 characters").max(128)
+const passwordSchema = z.string()
+  .min(8, "Password must be at least 8 characters")
+  .max(128, "Password must be less than 128 characters")
+  .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+  .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+  .regex(/\d/, "Password must contain at least one number")
+  .regex(/[!@#$%^&*(),.?":{}|<>]/, "Password must contain at least one special character")
 const nameSchema = z.string().min(2, "Name must be at least 2 characters").max(100)
 const phoneSchema = z.string().regex(/^\+?[\d\s\-\(\)]+$/, "Invalid phone number").optional()
 
@@ -62,7 +68,68 @@ export const loginSchema = z.object({
 export const registerSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
+  firstName: nameSchema.transform(sanitizeString),
+  lastName: nameSchema.transform(sanitizeString),
+  phone: phoneSchema,
+  acceptTerms: z.boolean().refine(val => val === true, "You must accept the terms of service"),
+  acceptPrivacy: z.boolean().refine(val => val === true, "You must accept the privacy policy"),
   role: z.enum(["customer", "admin"]).default("customer"),
+})
+
+export const customerProfileSchema = z.object({
+  firstName: nameSchema.transform(sanitizeString),
+  lastName: nameSchema.transform(sanitizeString),
+  phone: phoneSchema,
+  dateOfBirth: z.union([z.string(), z.date()]).optional().transform((val): Date | undefined => {
+    if (!val) return undefined;
+    if (val instanceof Date) return val;
+    return new Date(val);
+  }),
+})
+
+export const updateProfileSchema = customerProfileSchema.partial()
+
+export const changePasswordSchema = z.object({
+  currentPassword: passwordSchema,
+  newPassword: passwordSchema,
+  confirmPassword: passwordSchema,
+}).refine(data => data.newPassword === data.confirmPassword, {
+  message: "New passwords don't match",
+  path: ["confirmPassword"],
+})
+
+// Indian address validation schemas
+export const indianAddressSchema = z.object({
+  type: z.enum(["shipping", "billing"]).default("shipping"),
+  firstName: nameSchema.transform(sanitizeString),
+  lastName: nameSchema.transform(sanitizeString),
+  company: z.string().max(100).transform(sanitizeString).optional(),
+  address1: z.string().min(1, "Address line 1 is required").max(255).transform(sanitizeString),
+  address2: z.string().max(255).transform(sanitizeString).optional(),
+  city: z.string().min(1, "City is required").max(100).transform(sanitizeString),
+  state: z.string().min(1, "State is required").max(100).transform(sanitizeString),
+  postalCode: z.string()
+    .min(6, "PIN code must be 6 digits")
+    .max(6, "PIN code must be 6 digits")
+    .regex(/^\d{6}$/, "PIN code must be 6 digits")
+    .transform(sanitizeString),
+  country: z.string().default("IN"),
+  phone: phoneSchema,
+  isDefault: z.boolean().default(false),
+})
+
+export const updateAddressSchema = indianAddressSchema.partial().extend({
+  id: z.string().min(1, "Address ID is required"),
+})
+
+export const createAddressSchema = indianAddressSchema
+
+// PIN code lookup schema for validation
+export const pinCodeLookupSchema = z.object({
+  pinCode: z.string()
+    .min(6, "PIN code must be 6 digits")
+    .max(6, "PIN code must be 6 digits")
+    .regex(/^\d{6}$/, "PIN code must be 6 digits"),
 })
 
 export const forgotPasswordSchema = z.object({
@@ -85,11 +152,12 @@ export const productSchema = z.object({
   description: z.string().max(2000).transform(sanitizeHtml).optional(),
   price: z.number().min(0, "Price must be positive").max(999999),
   category: z.string().min(1, "Category is required").max(100).transform(sanitizeString),
-  images: z.array(z.string().url("Invalid image URL")).max(10),
+  images: z.array(z.string().min(1, "Image path is required")).max(10),
   sizes: z.array(z.string().max(10)).max(20),
   colors: z.array(z.string().max(50)).max(20),
   featured: z.boolean().default(false),
   active: z.boolean().default(true),
+  draft: z.boolean().default(false),
   stock: z.record(z.string(), z.number().min(0)).optional(),
 })
 
@@ -271,12 +339,12 @@ export function validateAndSanitize<T>(
 
 export function formatValidationErrors(errors: z.ZodError): Record<string, string> {
   const formatted: Record<string, string> = {}
-  
+
   errors.errors.forEach((error) => {
     const path = error.path.join(".")
     formatted[path] = error.message
   })
-  
+
   return formatted
 }
 
@@ -285,11 +353,11 @@ export function preventXSS(obj: any): any {
   if (typeof obj === "string") {
     return sanitizeString(obj)
   }
-  
+
   if (Array.isArray(obj)) {
     return obj.map(preventXSS)
   }
-  
+
   if (obj && typeof obj === "object") {
     const sanitized: any = {}
     for (const [key, value] of Object.entries(obj)) {
@@ -297,7 +365,7 @@ export function preventXSS(obj: any): any {
     }
     return sanitized
   }
-  
+
   return obj
 }
 

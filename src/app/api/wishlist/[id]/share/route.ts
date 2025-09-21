@@ -1,85 +1,95 @@
-import { NextRequest } from "next/server"
-import { WishlistService } from "@/lib/services/wishlist-service"
-import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse } from "@/lib/api-middleware"
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { CustomerService } from '@/lib/services/customer-service';
+import { WishlistService } from '@/lib/services/wishlist-service';
 
 interface RouteParams {
   params: {
-    id: string
-  }
+    id: string;
+  };
 }
 
-// GET /api/wishlist/[id]/share - Get shareable link for wishlist
-async function handleGet(request: NextRequest & { user: any }, { params }: RouteParams) {
+// POST /api/wishlist/[id]/share - Generate shareable link for wishlist
+export async function POST(request: NextRequest, { params }: RouteParams) {
   try {
-    // First check if wishlist exists and user owns it
-    const wishlist = await WishlistService.getById(params.id, false)
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Get customer
+    const customer = await CustomerService.getByEmail(session.user.email);
+    if (!customer) {
+      return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
+    }
+
+    // Get wishlist to check ownership
+    const wishlist = await WishlistService.getById(params.id, false);
     if (!wishlist) {
-      return createErrorResponse('Wishlist not found', 404)
+      return NextResponse.json({ error: 'Wishlist not found' }, { status: 404 });
     }
 
-    if (wishlist.customerId !== request.user.id) {
-      return createErrorResponse('Access denied', 403)
+    if (wishlist.customerId !== customer.id) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
     }
 
+    // Make wishlist public if it isn't already
     if (!wishlist.isPublic) {
-      return createErrorResponse('Wishlist must be public to share', 400)
+      await WishlistService.update(params.id, { isPublic: true });
     }
 
-    // Generate shareable URL
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
-    const shareUrl = `${baseUrl}/wishlist/shared/${params.id}`
+    // Generate share URL
+    const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+    const shareUrl = `${baseUrl}/wishlist/shared/${params.id}`;
 
-    return createSuccessResponse({
+    return NextResponse.json({
+      success: true,
       shareUrl,
-      wishlistId: params.id,
-      wishlistName: wishlist.name,
-      isPublic: wishlist.isPublic
-    })
+      message: 'Wishlist is now public and shareable',
+    });
   } catch (error) {
-    console.error('Error generating share link:', error)
-    return createErrorResponse('Failed to generate share link', 500)
+    console.error('Error sharing wishlist:', error);
+    return NextResponse.json({ error: 'Failed to share wishlist' }, { status: 500 });
   }
 }
 
-// POST /api/wishlist/[id]/share - Toggle wishlist public status for sharing
-async function handlePost(request: NextRequest & { user: any }, { params }: RouteParams) {
+// GET /api/wishlist/[id]/share - Get share status
+export async function GET(request: NextRequest, { params }: RouteParams) {
   try {
-    const body = await request.json()
-    const { isPublic } = body
+    const session = await getServerSession(authOptions);
 
-    if (typeof isPublic !== 'boolean') {
-      return createErrorResponse('isPublic must be a boolean', 400)
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // First check if wishlist exists and user owns it
-    const wishlist = await WishlistService.getById(params.id, false)
+    // Get customer
+    const customer = await CustomerService.getByEmail(session.user.email);
+    if (!customer) {
+      return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
+    }
+
+    // Get wishlist to check ownership
+    const wishlist = await WishlistService.getById(params.id, false);
     if (!wishlist) {
-      return createErrorResponse('Wishlist not found', 404)
+      return NextResponse.json({ error: 'Wishlist not found' }, { status: 404 });
     }
 
-    if (wishlist.customerId !== request.user.id) {
-      return createErrorResponse('Access denied', 403)
+    if (wishlist.customerId !== customer.id) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
     }
 
-    // Update wishlist public status
-    const updatedWishlist = await WishlistService.update(params.id, { isPublic })
+    const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+    const shareUrl = wishlist.isPublic ? `${baseUrl}/wishlist/shared/${params.id}` : null;
 
-    let shareUrl = null
-    if (isPublic) {
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
-      shareUrl = `${baseUrl}/wishlist/shared/${params.id}`
-    }
-
-    return createSuccessResponse({
-      wishlist: updatedWishlist,
+    return NextResponse.json({
+      success: true,
+      isPublic: wishlist.isPublic,
       shareUrl,
-      message: isPublic ? 'Wishlist is now public and shareable' : 'Wishlist is now private'
-    })
+    });
   } catch (error) {
-    console.error('Error updating wishlist sharing status:', error)
-    return createErrorResponse('Failed to update wishlist sharing status', 500)
+    console.error('Error getting share status:', error);
+    return NextResponse.json({ error: 'Failed to get share status' }, { status: 500 });
   }
 }
-
-export const GET = createAuthenticatedHandler(handleGet, { rateLimit: "api" })
-export const POST = createAuthenticatedHandler(handlePost, { rateLimit: "api" })

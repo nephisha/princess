@@ -18,15 +18,16 @@ async function handleGet(request: NextRequest) {
     }
 
     const { page, limit } = validation.data
+    const actualLimit = limit || 20 // Default limit
 
-    const result = await WishlistService.getPublicWishlists({ page, limit })
+    const result = await WishlistService.getPublicWishlists({ page, limit: actualLimit })
 
     return createSuccessResponse({
       wishlists: result.wishlists,
       total: result.total,
       page,
-      limit,
-      totalPages: Math.ceil(result.total / limit)
+      limit: actualLimit,
+      totalPages: Math.ceil(result.total / actualLimit)
     })
   } catch (error) {
     console.error('Error fetching public wishlists:', error)

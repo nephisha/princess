@@ -38,37 +38,57 @@ export class SavedItemsService {
 
     // Use upsert to handle duplicates
     if (data.customerId) {
-      return await prisma.savedItem.upsert({
+      // First try to find existing item
+      const existingItem = await prisma.savedItem.findFirst({
         where: {
-          customerId_productId_size_color: {
-            customerId: data.customerId,
-            productId: data.productId,
-            size: data.size || null,
-            color: data.color || null,
-          },
+          customerId: data.customerId,
+          productId: data.productId,
+          size: data.size || null,
+          color: data.color || null,
         },
-        update: {
-          quantity: data.quantity || 1,
-          savedAt: new Date(),
-        },
-        create: savedItemData,
       });
+
+      if (existingItem) {
+        // Update existing item
+        return await prisma.savedItem.update({
+          where: { id: existingItem.id },
+          data: {
+            quantity: data.quantity || 1,
+            savedAt: new Date(),
+          },
+        });
+      } else {
+        // Create new item
+        return await prisma.savedItem.create({
+          data: savedItemData,
+        });
+      }
     } else {
-      return await prisma.savedItem.upsert({
+      // First try to find existing item
+      const existingItem = await prisma.savedItem.findFirst({
         where: {
-          sessionId_productId_size_color: {
-            sessionId: data.sessionId!,
-            productId: data.productId,
-            size: data.size || null,
-            color: data.color || null,
-          },
+          sessionId: data.sessionId!,
+          productId: data.productId,
+          size: data.size || null,
+          color: data.color || null,
         },
-        update: {
-          quantity: data.quantity || 1,
-          savedAt: new Date(),
-        },
-        create: savedItemData,
       });
+
+      if (existingItem) {
+        // Update existing item
+        return await prisma.savedItem.update({
+          where: { id: existingItem.id },
+          data: {
+            quantity: data.quantity || 1,
+            savedAt: new Date(),
+          },
+        });
+      } else {
+        // Create new item
+        return await prisma.savedItem.create({
+          data: savedItemData,
+        });
+      }
     }
   }
 
@@ -262,7 +282,7 @@ export class SavedItemsService {
         where: { sessionId },
       });
     } catch (error) {
-      console.error('Error migrating saved items from session to customer:', error);
+      // Error migrating saved items from session to customer
     }
   }
 

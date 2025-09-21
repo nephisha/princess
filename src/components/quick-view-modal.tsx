@@ -6,9 +6,12 @@ import { X, Star, ShoppingCart, Heart } from 'lucide-react'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { SizeButton, SizeButtonSkeleton } from '@/components/ui/size-button'
 import { Product } from '@/types/database'
 import { useCartStore } from '@/lib/store'
 import { formatPrice } from '@/lib/utils'
+import { useToast } from '@/contexts/toast-context'
+import { useInventory } from '@/hooks/use-inventory'
 
 interface QuickViewModalProps {
   product: Product | null
@@ -51,34 +54,107 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
   const [isWishlisted, setIsWishlisted] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const { addItem } = useCartStore()
+  const { showToast } = useToast()
+
+  // Use inventory hook to get real-time stock data
+  const {
+    stockStatus,
+    isLoading: isInventoryLoading,
+    error: inventoryError,
+    getStockForSize,
+    isSizeAvailable
+  } = useInventory(product?.id || null)
 
   if (!product) return null
 
-  const handleAddToCart = async () => {
+  const validateInventoryBeforeAddToCart = async (): Promise<boolean> => {
     if (!selectedSize) {
-      alert('Please select a size first! 📏')
+      showToast('Please select a size first! 📏', 'info')
+      return false
+    }
+
+    // Check if inventory data is available
+    if (inventoryError) {
+      showToast('Unable to verify stock. Please try again later! 🔄', 'error')
+      return false
+    }
+
+    // Check if selected size is available
+    if (!isSizeAvailable(selectedSize)) {
+      showToast('Sorry, this size is currently out of stock! 😔', 'error')
+      return false
+    }
+
+    // Double-check inventory before adding to cart
+    const sizeStock = getStockForSize(selectedSize)
+    if (sizeStock && sizeStock.availableQuantity < 1) {
+      showToast('Sorry, this size just went out of stock! 😔', 'error')
+      return false
+    }
+
+    return true
+  }
+
+  const handleAddToCart = async () => {
+    // Validate inventory first
+    const isValid = await validateInventoryBeforeAddToCart()
+    if (!isValid) return
+
+    setIsLoading(true)
+
+    try {
+      // Simulate API call delay for better UX
+      await new Promise(resolve => setTimeout(resolve, 800))
+
+      // Get current stock info for success message
+      const sizeStock = getStockForSize(selectedSize)
+
+      // Add item to cart
+      addItem(product, selectedSize, selectedColor || product.colors[0])
+
+      // Show success message with stock info
+      let successMessage = `${product.emoji} ${product.name} added to your magic cart! 🎉`
+
+      if (sizeStock?.status === 'low') {
+        successMessage += ` (Only ${Math.max(0, sizeStock.availableQuantity - 1)} left!)`
+      }
+
+      showToast(successMessage, 'success')
+
+    } catch (error) {
+      console.error('Error adding to cart:', error)
+      showToast('Oops! Something went wrong. Please try again! 😅', 'error')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleSizeSelect = (size: string) => {
+    const sizeStock = getStockForSize(size)
+
+    if (!isSizeAvailable(size)) {
+      if (sizeStock?.status === 'out-of-stock') {
+        showToast(`Sorry, size ${size} is currently out of stock! 😔`, 'info')
+      }
       return
     }
 
-    setIsLoading(true)
-    await new Promise(resolve => setTimeout(resolve, 800))
-    
-    addItem(product, selectedSize, selectedColor || product.colors[0])
-    setIsLoading(false)
-    
-    // Show success message
-    alert(`${product.emoji} ${product.name} added to your magic cart! 🎉`)
+    setSelectedSize(size)
+
+    // Show helpful info for low stock items
+    if (sizeStock?.status === 'low') {
+      showToast(`Size ${size} selected! Only ${sizeStock.availableQuantity} left in stock. 📦`, 'info')
+    }
   }
 
   const renderStars = (rating: number) => {
     return Array.from({ length: 5 }, (_, i) => (
       <Star
         key={i}
-        className={`h-4 w-4 ${
-          i < Math.floor(rating)
-            ? "fill-sunshine-yellow text-sunshine-yellow"
-            : "text-gray-300"
-        }`}
+        className={`h-4 w-4 ${i < Math.floor(rating)
+          ? "fill-sunshine-yellow text-sunshine-yellow"
+          : "text-gray-300"
+          }`}
       />
     ))
   }
@@ -131,7 +207,7 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
                         fill
                         className="object-cover"
                       />
-                      
+
                       {/* Featured Badge */}
                       {product.featured && (
                         <Badge className="absolute top-3 left-3 bg-gradient-to-r from-princess-pink to-fairy-purple text-white px-3 py-2 rounded-full text-sm font-playful font-bold">
@@ -156,11 +232,10 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
                           <button
                             key={index}
                             onClick={() => setSelectedImageIndex(index)}
-                            className={`relative w-16 h-16 rounded-lg overflow-hidden border-2 transition-all ${
-                              selectedImageIndex === index 
-                                ? 'border-princess-pink shadow-lg' 
-                                : 'border-gray-200 hover:border-princess-pink/50'
-                            }`}
+                            className={`relative w-16 h-16 rounded-lg overflow-hidden border-2 transition-all ${selectedImageIndex === index
+                              ? 'border-princess-pink shadow-lg'
+                              : 'border-gray-200 hover:border-princess-pink/50'
+                              }`}
                           >
                             <Image
                               src={image}
@@ -234,11 +309,10 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
                           <button
                             key={index}
                             onClick={() => setSelectedColor(color)}
-                            className={`flex items-center space-x-2 px-3 py-2 rounded-full border-2 transition-all ${
-                              selectedColor === color
-                                ? 'border-princess-pink bg-princess-pink/10'
-                                : 'border-gray-200 hover:border-princess-pink/50'
-                            }`}
+                            className={`flex items-center space-x-2 px-3 py-2 rounded-full border-2 transition-all ${selectedColor === color
+                              ? 'border-princess-pink bg-princess-pink/10'
+                              : 'border-gray-200 hover:border-princess-pink/50'
+                              }`}
                           >
                             <div
                               className="w-4 h-4 rounded-full border border-white shadow-sm"
@@ -252,34 +326,78 @@ export function QuickViewModal({ product, isOpen, onClose }: QuickViewModalProps
 
                     {/* Sizes */}
                     <div>
-                      <span className="font-playful font-bold text-fairy-purple mb-3 block">Size:</span>
-                      <div className="grid grid-cols-4 gap-2">
-                        {product.sizes.map((size) => (
-                          <button
-                            key={size}
-                            onClick={() => setSelectedSize(size)}
-                            className={`py-2 px-3 rounded-lg border-2 font-cute font-medium transition-all ${
-                              selectedSize === size
-                                ? 'border-princess-pink bg-princess-pink text-white'
-                                : 'border-gray-200 text-fairy-purple hover:border-princess-pink/50'
-                            }`}
-                          >
-                            {size}
-                          </button>
-                        ))}
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="font-playful font-bold text-fairy-purple">Size:</span>
+                        {inventoryError && (
+                          <span className="text-xs text-orange-500 font-cute">
+                            Stock info unavailable
+                          </span>
+                        )}
                       </div>
+                      <div className="grid grid-cols-4 gap-2">
+                        {product.sizes.map((size) => {
+                          if (isInventoryLoading) {
+                            return <SizeButtonSkeleton key={size} />
+                          }
+
+                          const sizeStock = getStockForSize(size)
+                          const stockStatus = sizeStock?.status || 'available' // Default to available if no inventory data
+
+                          return (
+                            <SizeButton
+                              key={size}
+                              size={size}
+                              isSelected={selectedSize === size}
+                              stockStatus={stockStatus}
+                              availableQuantity={sizeStock?.availableQuantity}
+                              onClick={handleSizeSelect}
+                            />
+                          )
+                        })}
+                      </div>
+
+                      {/* Stock status legend */}
+                      {!isInventoryLoading && !inventoryError && (
+                        <div className="mt-2 flex items-center space-x-4 text-xs text-fairy-purple/70">
+                          <div className="flex items-center space-x-1">
+                            <div className="w-2 h-2 bg-orange-300 rounded-full"></div>
+                            <span>Low stock</span>
+                          </div>
+                          <div className="flex items-center space-x-1">
+                            <div className="w-2 h-2 bg-gray-300 rounded-full"></div>
+                            <span>Out of stock</span>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Add to Cart Button */}
                     <Button
                       onClick={handleAddToCart}
-                      disabled={isLoading}
-                      className="w-full bg-gradient-to-r from-princess-pink to-fairy-purple text-white py-4 rounded-full font-playful font-bold text-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-300"
+                      disabled={isLoading || !selectedSize || (!!selectedSize && !isSizeAvailable(selectedSize))}
+                      className={`w-full py-4 rounded-full font-playful font-bold text-lg transition-all duration-300 ${!selectedSize
+                        ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                        : selectedSize && !isSizeAvailable(selectedSize)
+                          ? 'bg-red-300 text-red-700 cursor-not-allowed'
+                          : 'bg-gradient-to-r from-princess-pink to-fairy-purple text-white hover:shadow-2xl transform hover:scale-105'
+                        }`}
                     >
                       {isLoading ? (
                         <div className="flex items-center justify-center space-x-2">
                           <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                           <span>Adding Magic...</span>
+                        </div>
+                      ) : !selectedSize ? (
+                        <div className="flex items-center justify-center space-x-2">
+                          <ShoppingCart className="h-5 w-5" />
+                          <span>Select Size First</span>
+                          <span className="text-xl">📏</span>
+                        </div>
+                      ) : selectedSize && !isSizeAvailable(selectedSize) ? (
+                        <div className="flex items-center justify-center space-x-2">
+                          <X className="h-5 w-5" />
+                          <span>Size Out of Stock</span>
+                          <span className="text-xl">😔</span>
                         </div>
                       ) : (
                         <div className="flex items-center justify-center space-x-2">

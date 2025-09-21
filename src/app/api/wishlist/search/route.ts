@@ -1,9 +1,9 @@
 import { NextRequest } from "next/server"
 import { WishlistService } from "@/lib/services/wishlist-service"
-import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse } from "@/lib/api-middleware"
+import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse, AuthenticatedRequest } from "@/lib/api-middleware"
 
 // GET /api/wishlist/search - Search items in customer's wishlists
-async function handleGet(request: NextRequest & { user: any }) {
+async function handleGet(request: AuthenticatedRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const query = searchParams.get('q')
@@ -16,7 +16,10 @@ async function handleGet(request: NextRequest & { user: any }) {
       return createErrorResponse('Search query too long', 400)
     }
 
-    const customerId = request.user.id
+    const customerId = request.user?.id
+    if (!customerId) {
+      return createErrorResponse('User not authenticated', 401)
+    }
     const items = await WishlistService.searchItems(customerId, query.trim())
 
     return createSuccessResponse({

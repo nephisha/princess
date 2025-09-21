@@ -2,98 +2,116 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { CustomerService } from '@/lib/services/customer-service';
-import { z } from 'zod';
+import { validateAndSanitize, formatValidationErrors, updateAddressSchema } from '@/lib/validation';
+import { withRateLimit } from '@/lib/rate-limit';
 
-const updateAddressSchema = z.object({
-  type: z.enum(['shipping', 'billing']).optional(),
-  firstName: z.string().min(1).max(100).optional(),
-  lastName: z.string().min(1).max(100).optional(),
-  company: z.string().optional(),
-  address1: z.string().min(1).max(255).optional(),
-  address2: z.string().optional(),
-  city: z.string().min(1).max(100).optional(),
-  state: z.string().min(1).max(100).optional(),
-  postalCode: z.string().min(1).max(20).optional(),
-  country: z.string().max(2).optional(),
-  phone: z.string().optional(),
-  isDefault: z.boolean().optional(),
-});
-
-export async function PUT(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+async function updateAddressHandler(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getServerSession(authOptions);
-    
+
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const body = await request.json();
-    const validatedData = updateAddressSchema.parse(body);
 
-    // Get customer to verify ownership
-    const customer = await CustomerService.getByEmail(session.user.email, true);
-    
+    // Validate input data
+    const validation = validateAndSanitize(updateAddressSchema, { ...body, id: params.id });
+    if (!validation.success) {
+      return NextResponse.json(
+        {
+          error: 'Invalid input data',
+          details: formatValidationErrors(validation.errors)
+        },
+        { status: 400 }
+      );
+    }
+
+    const { id, ...updateData } = validation.data;
+
+    // Get current customer
+    const customer = await CustomerService.getByEmail(session.user.email);
+
     if (!customer) {
       return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
     }
 
-    const params = await context.params;
-    
     // Verify address belongs to customer
-    const addressExists = customer.addresses.some(addr => addr.id === params.id);
+    const addresses = await CustomerService.getAddresses(customer.id);
+    const addressExists = addresses.some(addr => addr.id === id);
+
     if (!addressExists) {
       return NextResponse.json({ error: 'Address not found' }, { status: 404 });
     }
 
     // Update address
-    const updatedAddress = await CustomerService.updateAddress(params.id, validatedData);
-    
-    return NextResponse.json({ address: updatedAddress });
+    const updatedAddress = await CustomerService.updateAddress(id, updateData);
+
+    return NextResponse.json({
+      message: 'Address updated successfully',
+      address: updatedAddress
+    });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Invalid input', details: error.errors }, { status: 400 });
+    console.error('Error updating address:', error);
+
+    if (error instanceof Error && error.message.includes('not found')) {
+      return NextResponse.json({ error: 'Address not found' }, { status: 404 });
     }
-    
-    console.error('Error updating customer address:', error);
+
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
+async function deleteAddressHandler(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getServerSession(authOptions);
-    
+
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get customer to verify ownership
-    const customer = await CustomerService.getByEmail(session.user.email, true);
-    
+    // Get current customer
+    const customer = await CustomerService.getByEmail(session.user.email);
+
     if (!customer) {
       return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
     }
 
-    const params = await context.params;
-    
     // Verify address belongs to customer
-    const addressExists = customer.addresses.some(addr => addr.id === params.id);
+    const addresses = await CustomerService.getAddresses(customer.id);
+    const addressExists = addresses.some(addr => addr.id === params.id);
+
     if (!addressExists) {
       return NextResponse.json({ error: 'Address not found' }, { status: 404 });
     }
 
     // Delete address
     await CustomerService.deleteAddress(params.id);
-    
-    return NextResponse.json({ success: true });
+
+    return NextResponse.json({
+      message: 'Address deleted successfully'
+    });
   } catch (error) {
-    console.error('Error deleting customer address:', error);
+    console.error('Error deleting address:', error);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }
+
+// Apply rate limiting
+export const PUT = withRateLimit(async (request: NextRequest) => {
+  const url = new URL(request.url);
+  const id = url.pathname.split('/').pop();
+  if (!id) {
+    return NextResponse.json({ error: 'Address ID is required' }, { status: 400 });
+  }
+  return updateAddressHandler(request, { params: { id } });
+}, "api");
+
+export const DELETE = withRateLimit(async (request: NextRequest) => {
+  const url = new URL(request.url);
+  const id = url.pathname.split('/').pop();
+  if (!id) {
+    return NextResponse.json({ error: 'Address ID is required' }, { status: 400 });
+  }
+  return deleteAddressHandler(request, { params: { id } });
+}, "api");

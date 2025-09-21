@@ -1,234 +1,267 @@
-# 🌟 Kids Dress Store - Production Ready E-commerce
+# Kids Dress Store - E-commerce Platform
 
-A beautiful, production-ready e-commerce website for kids' dresses with automated inventory management and image-based product detection.
+A modern, full-featured e-commerce platform built with Next.js 14, TypeScript, and PostgreSQL. Designed specifically for children's clothing with a beautiful, responsive interface.
 
-## ✨ Features
+## 🚀 Features
 
-### 🛍️ **Customer Features**
-- Beautiful, responsive design optimized for mobile and desktop
-- Product browsing with filtering by category
-- Size guide with detailed measurements
-- Shopping cart with size and color selection
-- Search functionality with real-time results
-- Quick view for faster product evaluation
+### Customer Features
+- **Product Browsing**: Browse products by category with advanced filtering
+- **Search**: Powerful search functionality with real-time results
+- **Product Details**: Detailed product pages with image galleries and variant selection
+- **Shopping Cart**: Full cart management with size/color selection
+- **Wishlist**: Advanced wishlist management with multiple lists, sharing, and price drop notifications
+- **User Accounts**: Registration, login, profile management, and order history
+- **Checkout**: Secure checkout process with address management
+- **Payment**: Integrated Razorpay payment gateway
+- **Order Tracking**: Real-time order status updates
+- **Mobile Responsive**: Optimized for all device sizes
 
-### 👩‍💼 **Admin Features**
-- **Automated Product Detection**: Drop images in `/public/products/` folder and scan automatically
-- **Inventory Management**: Real-time stock tracking by size
-- **Admin Panel**: Easy-to-use interface for managing products and inventory
-- **Image Management**: Automatic product creation from image files
+### Admin Features
+- **Product Management**: Add, edit, and manage products with inventory tracking
+- **Order Management**: View and manage customer orders
+- **Inventory Control**: Real-time inventory management with low stock alerts
+- **Image Upload**: Bulk image upload and management
+- **Dashboard**: Comprehensive admin dashboard with analytics
+- **User Management**: Customer account management
 
-### 🚀 **Production Features**
-- SEO optimized
-- Performance optimized with image compression
-- Error handling and loading states
-- Responsive design
-- Analytics ready
+### Technical Features
+- **Performance**: Optimized for speed with Next.js 14 App Router
+- **SEO**: Built-in SEO optimization with meta tags and structured data
+- **Security**: Comprehensive security measures with rate limiting and input validation
+- **Database**: PostgreSQL with Prisma ORM
+- **Authentication**: NextAuth.js with secure session management
+- **Type Safety**: Full TypeScript implementation
+- **Testing**: Comprehensive test suite
+- **Monitoring**: Built-in health checks and error handling
 
-## 📁 **How to Add Your Products**
+## 🛠️ Tech Stack
 
-### **Step 1: Add Product Images**
-1. Place your dress photos in the `/public/products/` folder
-2. Name them consistently:
+- **Frontend**: Next.js 14, React 18, TypeScript, Tailwind CSS
+- **Backend**: Next.js API Routes, Prisma ORM
+- **Database**: PostgreSQL
+- **Authentication**: NextAuth.js
+- **Payment**: Razorpay
+- **State Management**: Zustand
+- **UI Components**: Headless UI, Radix UI
+- **Icons**: Lucide React
+- **Validation**: Zod
+- **Email**: Nodemailer
+- **File Upload**: Native Next.js handling
+
+## 📦 Installation
+
+### Prerequisites
+- Node.js 22+ and npm 10+
+- PostgreSQL database
+- Razorpay account (for payments)
+
+### Development Setup
+
+1. **Clone the repository**
+   ```bash
+   git clone <repository-url>
+   cd kids-dress-store
    ```
-   /public/products/
-   ├── princess-dress-main.jpg
-   ├── princess-dress-side.jpg
-   ├── party-dress-001-main.jpg
-   ├── party-dress-001-back.jpg
-   └── summer-dress-blue-main.jpg
+
+2. **Install dependencies**
+   ```bash
+   npm install
    ```
 
-### **Step 2: Scan for New Products**
-1. Go to `/admin` in your browser
-2. Click "Scan New Images" button
-3. New products will be automatically created from your images
+3. **Set up environment variables**
+   ```bash
+   cp .env.example .env.local
+   ```
+   
+   Fill in your environment variables:
+   ```bash
+   DATABASE_URL="postgresql://user:password@localhost:5432/kids_store"
+   NEXTAUTH_URL="http://localhost:3000"
+   NEXTAUTH_SECRET="your-secret-key"
+   RAZORPAY_KEY_ID="your-razorpay-key"
+   RAZORPAY_KEY_SECRET="your-razorpay-secret"
+   ```
 
-### **Step 3: Set Prices and Details**
-1. In the admin panel, edit each product to set:
-   - Price
-   - Description
-   - Category
-   - Stock quantities by size
+4. **Set up the database**
+   ```bash
+   npm run db:push
+   npm run db:seed
+   ```
 
-## 🚀 **Quick Start**
+5. **Start the development server**
+   ```bash
+   npm run dev
+   ```
 
-### **Development**
-```bash
-# Install dependencies
-npm install
+6. **Access the application**
+   - Frontend: http://localhost:3000
+   - Admin Panel: http://localhost:3000/admin
 
-# Run development server
-npm run dev
+## 🚀 Production Deployment
 
-# Open http://localhost:3000
-```
+### Build for Production
 
-### **Production Build**
-```bash
-# Build for production
-npm run build
+1. **Create production environment file**
+   ```bash
+   cp .env.production.example .env.production
+   ```
 
-# Start production server
-npm start
-```
+2. **Build the application**
+   ```bash
+   npm run build:prod
+   ```
 
-## 📊 **Inventory Management**
+3. **Start production server**
+   ```bash
+   npm run start:prod
+   ```
 
-### **File-Based Inventory System**
-- Products stored in `/data/inventory.json`
-- Automatic backups on every change
-- Easy to migrate to database later
+### Deployment Checklist
 
-### **Stock Management**
-- Track inventory by size (2T, 3T, 4T, 5T, 6, 7, 8)
-- Low stock alerts
-- Real-time updates
+See [PRODUCTION_CHECKLIST.md](./PRODUCTION_CHECKLIST.md) for a comprehensive deployment guide.
 
-### **Admin Panel Features**
-- **Products Tab**: View all products, edit details
-- **Inventory Tab**: Update stock quantities
-- **Images Tab**: Scan for new product images
-
-## 🌐 **Deployment Options**
-
-### **Vercel (Recommended)**
-1. Push your code to GitHub
-2. Connect to Vercel
-3. Deploy automatically
-4. Your store is live!
-
-### **Netlify**
-```bash
-npm run build
-# Upload 'out' folder to Netlify
-```
-
-### **Traditional Hosting**
-```bash
-npm run build
-npm run export
-# Upload 'out' folder to your hosting provider
-```
-
-## 📂 **Project Structure**
+## 📁 Project Structure
 
 ```
-modern-ecommerce/
-├── public/
-│   └── products/          # 📸 Your product images go here
 ├── src/
-│   ├── app/
-│   │   ├── admin/         # 👩‍💼 Admin panel
-│   │   ├── api/           # 🔌 API routes
-│   │   └── products/      # 🛍️ Product pages
-│   ├── components/        # 🧩 Reusable components
-│   └── lib/
-│       ├── inventory.ts   # 📦 Inventory management
-│       └── store.ts       # 🛒 Shopping cart
-├── data/
-│   └── inventory.json     # 💾 Your product database
-└── README.md
+│   ├── app/                    # Next.js 14 App Router
+│   │   ├── (auth)/            # Authentication pages
+│   │   ├── account/           # User account pages
+│   │   ├── admin/             # Admin panel
+│   │   ├── api/               # API routes
+│   │   ├── products/          # Product pages
+│   │   └── ...
+│   ├── components/            # Reusable components
+│   ├── hooks/                 # Custom React hooks
+│   ├── lib/                   # Utility libraries
+│   │   ├── services/          # Business logic services
+│   │   └── ...
+│   └── types/                 # TypeScript type definitions
+├── prisma/                    # Database schema and migrations
+├── public/                    # Static assets
+└── ...
 ```
 
-## 🎯 **Image Naming Convention**
+## 🔧 Available Scripts
 
-For best results, name your images like this:
+- `npm run dev` - Start development server
+- `npm run build` - Build for production
+- `npm run start` - Start production server
+- `npm run lint` - Run ESLint
+- `npm run db:push` - Push database schema
+- `npm run db:migrate` - Run database migrations
+- `npm run db:seed` - Seed database with sample data
+- `npm run db:studio` - Open Prisma Studio
 
-```
-productname-variant-view.jpg
+## 🔐 Environment Variables
 
-Examples:
-- princess-dress-pink-main.jpg
-- princess-dress-pink-side.jpg
-- party-dress-001-main.jpg
-- party-dress-001-back.jpg
-- summer-dress-blue-main.jpg
-```
+### Required Variables
 
-The system will automatically group images by the first part of the filename.
+```bash
+# Database
+DATABASE_URL="postgresql://user:password@host:port/database"
 
-## 🔧 **Configuration**
+# NextAuth
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="your-secret-key"
 
-### **Categories**
-Edit categories in `/src/lib/data.ts`:
-```typescript
-export const categories = [
-  'All Dresses',
-  'Party Dresses',
-  'Casual Dresses',
-  'Formal Dresses',
-  'Summer Dresses',
-];
+# Razorpay
+RAZORPAY_KEY_ID="your-razorpay-key"
+RAZORPAY_KEY_SECRET="your-razorpay-secret"
 ```
 
-### **Sizes**
-Default sizes: `['2T', '3T', '4T', '5T', '6', '7', '8']`
-Modify in `/src/lib/inventory.ts`
+### Optional Variables
 
-## 📈 **Analytics & SEO**
+```bash
+# Email
+EMAIL_SERVER_HOST="smtp.gmail.com"
+EMAIL_SERVER_PORT=587
+EMAIL_SERVER_USER="your-email@gmail.com"
+EMAIL_SERVER_PASSWORD="your-app-password"
+EMAIL_FROM="noreply@yourdomain.com"
 
-### **Ready for Analytics**
-- Google Analytics ready
-- Facebook Pixel ready
-- Custom event tracking
+# File Upload
+UPLOAD_MAX_SIZE=10485760
+ALLOWED_FILE_TYPES="image/jpeg,image/png,image/webp"
 
-### **SEO Optimized**
-- Meta tags for all pages
-- Structured data for products
-- Sitemap generation
-- Image alt tags
+# Rate Limiting
+RATE_LIMIT_ENABLED=true
+RATE_LIMIT_REQUESTS_PER_MINUTE=60
+```
 
-## 🛡️ **Security Features**
+## 🧪 Testing
 
-- Input validation on all forms
+Run the test suite:
+```bash
+npm run test:services
+```
+
+## 📊 Database Schema
+
+The application uses PostgreSQL with the following main entities:
+- **Products**: Product catalog with variants and inventory
+- **Customers**: User accounts and profiles
+- **Orders**: Order management and tracking
+- **Wishlists**: Customer wishlists with sharing capabilities
+- **Inventory**: Stock management and tracking
+
+## 🔒 Security Features
+
+- Input validation and sanitization
+- SQL injection prevention with Prisma
 - XSS protection
 - CSRF protection
-- Rate limiting on API routes
+- Rate limiting
+- Secure session management
+- Password hashing with bcrypt
+- Environment variable protection
 
-## 🎨 **Customization**
+## 🎨 UI/UX Features
 
-### **Colors & Branding**
-Edit `/tailwind.config.js` to change colors:
-```javascript
-colors: {
-  primary: '#ec4899', // Pink
-  secondary: '#8b5cf6', // Purple
-}
-```
+- Responsive design for all devices
+- Modern, clean interface
+- Smooth animations and transitions
+- Accessibility compliance
+- Dark/light mode support (configurable)
+- Progressive Web App capabilities
 
-### **Fonts**
-Modify fonts in `/src/app/layout.tsx`
+## 📈 Performance Optimizations
 
-## 📞 **Support**
+- Next.js Image optimization
+- Code splitting and lazy loading
+- Database query optimization
+- Caching strategies
+- Bundle size optimization
+- SEO optimization
 
-### **Common Issues**
+## 🤝 Contributing
 
-**Q: Images not showing up?**
-A: Make sure images are in `/public/products/` and click "Scan New Images"
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests if applicable
+5. Submit a pull request
 
-**Q: Products not appearing on website?**
-A: Set a price > 0 in the admin panel
+## 📄 License
 
-**Q: Admin panel not accessible?**
-A: Go to `/admin` in your browser
+This project is licensed under the MIT License.
 
-## 🚀 **Going Live Checklist**
+## 🆘 Support
 
-- [ ] Add your product images to `/public/products/`
-- [ ] Scan images in admin panel
-- [ ] Set prices for all products
-- [ ] Update stock quantities
-- [ ] Test the shopping cart
-- [ ] Configure payment processing (Stripe recommended)
-- [ ] Set up analytics
-- [ ] Deploy to production
-- [ ] Test on mobile devices
+For support and questions:
+- Check the documentation
+- Review the troubleshooting guide
+- Create an issue on GitHub
 
-## 📝 **License**
+## 🚀 Roadmap
 
-This project is ready for commercial use. Build your dream dress store! 🌟
+- [ ] Multi-language support
+- [ ] Advanced analytics dashboard
+- [ ] Social media integration
+- [ ] Advanced recommendation engine
+- [ ] Mobile app development
+- [ ] Multi-vendor marketplace features
 
 ---
 
-**Need help?** The admin panel at `/admin` has detailed instructions and the system is designed to be user-friendly for non-technical users.
+Built with ❤️ for modern e-commerce needs.

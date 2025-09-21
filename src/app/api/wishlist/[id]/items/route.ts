@@ -1,39 +1,38 @@
 import { NextRequest } from "next/server"
 import { WishlistService } from "@/lib/services/wishlist-service"
-import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse, createValidationErrorResponse } from "@/lib/api-middleware"
+import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse, createValidationErrorResponse, AuthenticatedRequest } from "@/lib/api-middleware"
 import { validateAndSanitize, addToWishlistSchema, removeFromWishlistSchema, formatValidationErrors } from "@/lib/validation"
 
-interface RouteParams {
-  params: {
-    id: string
-  }
-}
-
 // POST /api/wishlist/[id]/items - Add item to wishlist
-async function handlePost(request: NextRequest & { user: any }, { params }: RouteParams) {
+async function handlePost(request: AuthenticatedRequest) {
   try {
+    // Extract wishlist ID from URL
+    const url = new URL(request.url);
+    const pathSegments = url.pathname.split('/');
+    const id = pathSegments[pathSegments.length - 2]; // Get ID from path
+
     const body = await request.json()
-    
+
     const validation = validateAndSanitize(addToWishlistSchema, body)
     if (!validation.success) {
       return createValidationErrorResponse(formatValidationErrors(validation.errors))
     }
 
     // First check if wishlist exists and user owns it
-    const wishlist = await WishlistService.getById(params.id, false)
+    const wishlist = await WishlistService.getById(id, false)
     if (!wishlist) {
       return createErrorResponse('Wishlist not found', 404)
     }
 
-    if (wishlist.customerId !== request.user.id) {
+    if (wishlist.customerId !== request.user?.id) {
       return createErrorResponse('Access denied', 403)
     }
 
     // Check if item already exists
     const exists = await WishlistService.hasItem(
-      params.id, 
-      validation.data.productId, 
-      validation.data.size, 
+      id,
+      validation.data.productId,
+      validation.data.size,
       validation.data.color
     )
 
@@ -42,7 +41,7 @@ async function handlePost(request: NextRequest & { user: any }, { params }: Rout
     }
 
     const item = await WishlistService.addItem({
-      wishlistId: params.id,
+      wishlistId: id,
       ...validation.data
     })
 
@@ -57,27 +56,32 @@ async function handlePost(request: NextRequest & { user: any }, { params }: Rout
 }
 
 // DELETE /api/wishlist/[id]/items - Remove item from wishlist
-async function handleDelete(request: NextRequest & { user: any }, { params }: RouteParams) {
+async function handleDelete(request: AuthenticatedRequest) {
   try {
+    // Extract wishlist ID from URL
+    const url = new URL(request.url);
+    const pathSegments = url.pathname.split('/');
+    const id = pathSegments[pathSegments.length - 2]; // Get ID from path
+
     const body = await request.json()
-    
+
     const validation = validateAndSanitize(removeFromWishlistSchema, body)
     if (!validation.success) {
       return createValidationErrorResponse(formatValidationErrors(validation.errors))
     }
 
     // First check if wishlist exists and user owns it
-    const wishlist = await WishlistService.getById(params.id, false)
+    const wishlist = await WishlistService.getById(id, false)
     if (!wishlist) {
       return createErrorResponse('Wishlist not found', 404)
     }
 
-    if (wishlist.customerId !== request.user.id) {
+    if (wishlist.customerId !== request.user?.id) {
       return createErrorResponse('Access denied', 403)
     }
 
     await WishlistService.removeItem(
-      params.id,
+      id,
       validation.data.productId,
       validation.data.size,
       validation.data.color

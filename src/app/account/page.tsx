@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { User, Mail, Calendar, Shield } from "lucide-react"
 import { CustomerDashboard } from "@/components/customer-dashboard"
+import { AccountDataLinker } from "@/components/account-data-linker"
 
 
 
@@ -54,7 +55,7 @@ export default function AccountPage() {
                 </h1>
                 <p className="text-gray-600">Manage your account and preferences</p>
                 <div className="mt-2 flex items-center space-x-2">
-                  <Badge 
+                  <Badge
                     variant={session.user?.role === 'admin' ? 'default' : 'secondary'}
                     className={session.user?.role === 'admin' ? 'bg-purple-100 text-purple-800' : ''}
                   >
@@ -75,7 +76,7 @@ export default function AccountPage() {
           {/* Account Information */}
           <div className="px-6 py-8">
             <h2 className="text-lg font-medium text-gray-900 mb-6">Account Information</h2>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-4">
                 <div className="flex items-center">
@@ -85,7 +86,7 @@ export default function AccountPage() {
                     <p className="text-sm text-gray-600">{session.user?.name}</p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-center">
                   <Mail className="h-5 w-5 text-gray-400 mr-3" />
                   <div>
@@ -93,7 +94,7 @@ export default function AccountPage() {
                     <p className="text-sm text-gray-600">{session.user?.email}</p>
                   </div>
                 </div>
-                
+
                 <div className="flex items-center">
                   <Shield className="h-5 w-5 text-gray-400 mr-3" />
                   <div>
@@ -102,7 +103,7 @@ export default function AccountPage() {
                   </div>
                 </div>
               </div>
-              
+
               <div className="space-y-4">
                 <div className="bg-gray-50 p-4 rounded-lg">
                   <h3 className="text-sm font-medium text-gray-900 mb-2">Account Status</h3>
@@ -125,10 +126,15 @@ export default function AccountPage() {
             </div>
           </div>
 
+          {/* Account Data Linker */}
+          <div className="px-6 py-8 border-t border-gray-200">
+            <AccountDataLinker />
+          </div>
+
           {/* Quick Actions */}
           <div className="px-6 py-8 border-t border-gray-200">
             <h2 className="text-lg font-medium text-gray-900 mb-6">Quick Actions</h2>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {session.user?.role === 'admin' && (
                 <Link href="/admin">
@@ -140,7 +146,7 @@ export default function AccountPage() {
                   </Button>
                 </Link>
               )}
-              
+
               <Link href="/account/profile">
                 <Button variant="outline" className="justify-start h-auto p-4 w-full">
                   <div className="text-left">
@@ -149,9 +155,9 @@ export default function AccountPage() {
                   </div>
                 </Button>
               </Link>
-              
 
-              
+
+
               <Link href="/account/orders">
                 <Button variant="outline" className="justify-start h-auto p-4 w-full">
                   <div className="text-left">
@@ -160,7 +166,7 @@ export default function AccountPage() {
                   </div>
                 </Button>
               </Link>
-              
+
               <Link href="/account/wishlist">
                 <Button variant="outline" className="justify-start h-auto p-4 w-full">
                   <div className="text-left">
@@ -169,7 +175,7 @@ export default function AccountPage() {
                   </div>
                 </Button>
               </Link>
-              
+
               <Link href="/account/settings">
                 <Button variant="outline" className="justify-start h-auto p-4 w-full">
                   <div className="text-left">
@@ -189,7 +195,7 @@ export default function AccountPage() {
           {/* Recent Activity */}
           <div className="px-6 py-8 border-t border-gray-200">
             <h2 className="text-lg font-medium text-gray-900 mb-6">Recent Activity</h2>
-            
+
             <div className="space-y-4">
               <div className="flex items-center justify-between py-3 border-b border-gray-100">
                 <div className="flex items-center">
@@ -201,7 +207,7 @@ export default function AccountPage() {
                 </div>
                 <span className="text-sm text-gray-500">Today</span>
               </div>
-              
+
               <div className="text-center py-8 text-gray-500">
                 <p>No recent activity to show</p>
               </div>

@@ -9,22 +9,79 @@ import { Input } from "@/components/ui/input"
 
 export default function SignUpPage() {
   const [formData, setFormData] = useState({
-    name: "",
+    firstName: "",
+    lastName: "",
     email: "",
+    phone: "",
     password: "",
     confirmPassword: "",
+    acceptTerms: false,
+    acceptPrivacy: false,
   })
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
   const [success, setSuccess] = useState("")
-  
+  const [showResendVerification, setShowResendVerification] = useState(false)
+  const [resendingVerification, setResendingVerification] = useState(false)
+
   const router = useRouter()
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value, type, checked } = e.target
     setFormData(prev => ({
       ...prev,
-      [e.target.name]: e.target.value
+      [name]: type === 'checkbox' ? checked : value
     }))
+  }
+
+  const validatePassword = (password: string) => {
+    const minLength = 8
+    const hasUpperCase = /[A-Z]/.test(password)
+    const hasLowerCase = /[a-z]/.test(password)
+    const hasNumbers = /\d/.test(password)
+    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password)
+
+    const errors = []
+
+    if (password.length < minLength) {
+      errors.push("at least 8 characters")
+    }
+    if (!hasUpperCase) {
+      errors.push("one uppercase letter")
+    }
+    if (!hasLowerCase) {
+      errors.push("one lowercase letter")
+    }
+    if (!hasNumbers) {
+      errors.push("one number")
+    }
+    if (!hasSpecialChar) {
+      errors.push("one special character")
+    }
+
+    if (errors.length > 0) {
+      return `Password must contain ${errors.join(", ")}`
+    }
+
+    return null
+  }
+
+  const getPasswordStrength = (password: string) => {
+    let score = 0
+    const checks = [
+      password.length >= 8,
+      /[A-Z]/.test(password),
+      /[a-z]/.test(password),
+      /\d/.test(password),
+      /[!@#$%^&*(),.?":{}|<>]/.test(password),
+      password.length >= 12
+    ]
+
+    score = checks.filter(Boolean).length
+
+    if (score <= 2) return { strength: "weak", color: "text-red-600", bgColor: "bg-red-200" }
+    if (score <= 4) return { strength: "medium", color: "text-yellow-600", bgColor: "bg-yellow-200" }
+    return { strength: "strong", color: "text-green-600", bgColor: "bg-green-200" }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -40,6 +97,27 @@ export default function SignUpPage() {
       return
     }
 
+    // Validate password strength
+    const passwordError = validatePassword(formData.password)
+    if (passwordError) {
+      setError(passwordError)
+      setIsLoading(false)
+      return
+    }
+
+    // Validate terms acceptance
+    if (!formData.acceptTerms) {
+      setError("You must accept the terms of service")
+      setIsLoading(false)
+      return
+    }
+
+    if (!formData.acceptPrivacy) {
+      setError("You must accept the privacy policy")
+      setIsLoading(false)
+      return
+    }
+
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
@@ -47,9 +125,13 @@ export default function SignUpPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          name: formData.name,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
           email: formData.email,
+          phone: formData.phone,
           password: formData.password,
+          acceptTerms: formData.acceptTerms,
+          acceptPrivacy: formData.acceptPrivacy,
           role: "customer", // Default role for registration
         }),
       })
@@ -60,20 +142,10 @@ export default function SignUpPage() {
         throw new Error(data.error || "Registration failed")
       }
 
-      setSuccess("Account created successfully! Signing you in...")
-      
-      // Automatically sign in the user
-      const result = await signIn("credentials", {
-        email: formData.email,
-        password: formData.password,
-        redirect: false,
-      })
+      setSuccess("Account created successfully! Please check your email to verify your account.")
+      setShowResendVerification(true)
 
-      if (result?.error) {
-        setError("Account created but sign-in failed. Please try signing in manually.")
-      } else {
-        router.push("/")
-      }
+      // Don't automatically sign in - require email verification first
     } catch (error: any) {
       setError(error.message || "An error occurred. Please try again.")
     } finally {
@@ -83,6 +155,33 @@ export default function SignUpPage() {
 
   const handleGoogleSignIn = () => {
     signIn("google", { callbackUrl: "/" })
+  }
+
+  const handleResendVerification = async () => {
+    setResendingVerification(true)
+    setError("")
+
+    try {
+      const response = await fetch("/api/auth/verify-email", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email: formData.email }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to resend verification email")
+      }
+
+      setSuccess("Verification email sent! Please check your inbox.")
+    } catch (error: any) {
+      setError(error.message || "Failed to resend verification email")
+    } finally {
+      setResendingVerification(false)
+    }
   }
 
   return (
@@ -102,38 +201,72 @@ export default function SignUpPage() {
             </Link>
           </p>
         </div>
-        
+
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded">
               {error}
             </div>
           )}
-          
+
           {success && (
             <div className="bg-green-50 border border-green-200 text-green-600 px-4 py-3 rounded">
               {success}
+              {showResendVerification && (
+                <div className="mt-3">
+                  <p className="text-sm text-gray-600 mb-2">
+                    Didn't receive the email? Check your spam folder or:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={resendingVerification}
+                    className="text-sm text-indigo-600 hover:text-indigo-500 underline disabled:opacity-50"
+                  >
+                    {resendingVerification ? "Sending..." : "Resend verification email"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
-          
+
           <div className="space-y-4">
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-                Full Name
-              </label>
-              <Input
-                id="name"
-                name="name"
-                type="text"
-                autoComplete="name"
-                required
-                value={formData.name}
-                onChange={handleChange}
-                className="mt-1"
-                placeholder="Enter your full name"
-              />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="firstName" className="block text-sm font-medium text-gray-700">
+                  First Name
+                </label>
+                <Input
+                  id="firstName"
+                  name="firstName"
+                  type="text"
+                  autoComplete="given-name"
+                  required
+                  value={formData.firstName}
+                  onChange={handleChange}
+                  className="mt-1"
+                  placeholder="Enter your first name"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="lastName" className="block text-sm font-medium text-gray-700">
+                  Last Name
+                </label>
+                <Input
+                  id="lastName"
+                  name="lastName"
+                  type="text"
+                  autoComplete="family-name"
+                  required
+                  value={formData.lastName}
+                  onChange={handleChange}
+                  className="mt-1"
+                  placeholder="Enter your last name"
+                />
+              </div>
             </div>
-            
+
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700">
                 Email address
@@ -150,7 +283,23 @@ export default function SignUpPage() {
                 placeholder="Enter your email"
               />
             </div>
-            
+
+            <div>
+              <label htmlFor="phone" className="block text-sm font-medium text-gray-700">
+                Phone Number (Optional)
+              </label>
+              <Input
+                id="phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                value={formData.phone}
+                onChange={handleChange}
+                className="mt-1"
+                placeholder="+91 98765 43210"
+              />
+            </div>
+
             <div>
               <label htmlFor="password" className="block text-sm font-medium text-gray-700">
                 Password
@@ -161,13 +310,53 @@ export default function SignUpPage() {
                 type="password"
                 autoComplete="new-password"
                 required
+                minLength={8}
                 value={formData.password}
                 onChange={handleChange}
                 className="mt-1"
                 placeholder="Enter your password"
               />
+              {formData.password && (
+                <div className="mt-2">
+                  <div className="flex items-center space-x-2">
+                    <div className="flex-1 bg-gray-200 rounded-full h-2">
+                      <div
+                        className={`h-2 rounded-full transition-all duration-300 ${getPasswordStrength(formData.password).bgColor
+                          }`}
+                        style={{
+                          width: `${(getPasswordStrength(formData.password).strength === 'weak' ? 33 :
+                            getPasswordStrength(formData.password).strength === 'medium' ? 66 : 100)}%`
+                        }}
+                      />
+                    </div>
+                    <span className={`text-xs font-medium ${getPasswordStrength(formData.password).color}`}>
+                      {getPasswordStrength(formData.password).strength.toUpperCase()}
+                    </span>
+                  </div>
+                </div>
+              )}
+              <div className="mt-1 text-sm text-gray-500">
+                <p>Password must contain:</p>
+                <ul className="list-disc list-inside text-xs mt-1 space-y-1">
+                  <li className={formData.password.length >= 8 ? "text-green-600" : "text-gray-500"}>
+                    At least 8 characters
+                  </li>
+                  <li className={/[A-Z]/.test(formData.password) ? "text-green-600" : "text-gray-500"}>
+                    One uppercase letter
+                  </li>
+                  <li className={/[a-z]/.test(formData.password) ? "text-green-600" : "text-gray-500"}>
+                    One lowercase letter
+                  </li>
+                  <li className={/\d/.test(formData.password) ? "text-green-600" : "text-gray-500"}>
+                    One number
+                  </li>
+                  <li className={/[!@#$%^&*(),.?":{}|<>]/.test(formData.password) ? "text-green-600" : "text-gray-500"}>
+                    One special character
+                  </li>
+                </ul>
+              </div>
             </div>
-            
+
             <div>
               <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700">
                 Confirm Password
@@ -183,6 +372,45 @@ export default function SignUpPage() {
                 className="mt-1"
                 placeholder="Confirm your password"
               />
+            </div>
+
+            {/* Terms and Privacy Acceptance */}
+            <div className="space-y-3">
+              <div className="flex items-start">
+                <input
+                  id="acceptTerms"
+                  name="acceptTerms"
+                  type="checkbox"
+                  required
+                  checked={formData.acceptTerms}
+                  onChange={handleChange}
+                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded mt-1"
+                />
+                <label htmlFor="acceptTerms" className="ml-2 block text-sm text-gray-700">
+                  I agree to the{" "}
+                  <a href="/terms" target="_blank" className="text-indigo-600 hover:text-indigo-500 underline">
+                    Terms of Service
+                  </a>
+                </label>
+              </div>
+
+              <div className="flex items-start">
+                <input
+                  id="acceptPrivacy"
+                  name="acceptPrivacy"
+                  type="checkbox"
+                  required
+                  checked={formData.acceptPrivacy}
+                  onChange={handleChange}
+                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded mt-1"
+                />
+                <label htmlFor="acceptPrivacy" className="ml-2 block text-sm text-gray-700">
+                  I agree to the{" "}
+                  <a href="/privacy" target="_blank" className="text-indigo-600 hover:text-indigo-500 underline">
+                    Privacy Policy
+                  </a>
+                </label>
+              </div>
             </div>
           </div>
 

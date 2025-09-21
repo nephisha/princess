@@ -12,38 +12,79 @@ export default function SignInPage() {
   const [password, setPassword] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
-  
+  const [debugInfo, setDebugInfo] = useState("")
+
   const router = useRouter()
   const searchParams = useSearchParams()
   const callbackUrl = searchParams.get("callbackUrl") || "/"
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    e.stopPropagation()
+
     setIsLoading(true)
     setError("")
+    setDebugInfo("")
+
+    console.log('Form submitted with:', { email, password: '***' })
+    setDebugInfo(`Attempting login for ${email}...`)
 
     try {
+      // First test the credentials directly
+      const testResponse = await fetch('/api/auth/test-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+
+      const testResult = await testResponse.json()
+      console.log('Test login result:', testResult)
+
+      if (!testResult.success) {
+        setError(testResult.error || "Invalid email or password")
+        setDebugInfo(`Test login failed: ${testResult.debug || 'Unknown error'}`)
+        return
+      }
+
+      setDebugInfo(`Test login successful. Attempting NextAuth signin...`)
+
+      // If test passes, try NextAuth signin
       const result = await signIn("credentials", {
         email,
         password,
         redirect: false,
       })
 
+      console.log('NextAuth result:', result)
+
       if (result?.error) {
         setError("Invalid email or password")
-      } else {
+        setDebugInfo(`NextAuth error: ${result.error}`)
+      } else if (result?.ok) {
+        setDebugInfo("Login successful! Getting session...")
+
         // Get the updated session to check user role
         const session = await getSession()
-        
+        console.log('Session after login:', session)
+
+        setDebugInfo(`Session retrieved. Role: ${session?.user?.role}`)
+
         // Redirect based on user role
         if (session?.user?.role === "admin") {
+          setDebugInfo("Redirecting to admin panel...")
           router.push("/admin")
         } else {
+          setDebugInfo("Redirecting to dashboard...")
           router.push(callbackUrl)
         }
+      } else {
+        setError("Login failed. Please try again.")
+        setDebugInfo("NextAuth signin returned unexpected result")
       }
     } catch (error) {
+      console.error('Login error:', error)
       setError("An error occurred. Please try again.")
+      setDebugInfo(`Exception: ${error instanceof Error ? error.message : 'Unknown error'}`)
     } finally {
       setIsLoading(false)
     }
@@ -70,14 +111,20 @@ export default function SignInPage() {
             </Link>
           </p>
         </div>
-        
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+
+        <form className="mt-8 space-y-6" onSubmit={handleSubmit} method="post" action="#">
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded">
               {error}
             </div>
           )}
-          
+
+          {debugInfo && (
+            <div className="bg-blue-50 border border-blue-200 text-blue-600 px-4 py-3 rounded text-sm">
+              <strong>Debug:</strong> {debugInfo}
+            </div>
+          )}
+
           <div className="space-y-4">
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-gray-700">
@@ -95,7 +142,7 @@ export default function SignInPage() {
                 placeholder="Enter your email"
               />
             </div>
-            
+
             <div>
               <label htmlFor="password" className="block text-sm font-medium text-gray-700">
                 Password
@@ -123,13 +170,25 @@ export default function SignInPage() {
             </Link>
           </div>
 
-          <div>
+          <div className="space-y-3">
             <Button
               type="submit"
               disabled={isLoading}
               className="w-full"
             >
               {isLoading ? "Signing in..." : "Sign in"}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setEmail("admin@example.com")
+                setPassword("admin123")
+              }}
+              className="w-full text-sm"
+            >
+              Fill Admin Credentials
             </Button>
           </div>
 

@@ -23,24 +23,27 @@ model User {
   // Relations
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
+  inventoryAuditLogs      InventoryAuditLog[]
 
   @@map("users")
 }
 
 // Products table
 model Product {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name        String   @db.VarChar(255)
-  description String?  @db.Text
-  price       Decimal  @db.Decimal(10, 2)
-  category    String   @db.VarChar(100)
-  images      Json     @default("[]")
-  sizes       Json     @default("[]")
-  colors      Json     @default("[]")
-  featured    Boolean  @default(false)
-  active      Boolean  @default(true)
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String   @db.VarChar(255)
+  description   String?  @db.Text
+  price         Decimal  @db.Decimal(10, 2)
+  originalPrice Decimal? @map("original_price") @db.Decimal(10, 2)
+  category      String   @db.VarChar(100)
+  images        Json     @default("[]")
+  sizes         Json     @default("[]")
+  colors        Json     @default("[]")
+  featured      Boolean  @default(false)
+  active        Boolean  @default(true)
+  draft         Boolean  @default(false)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
 
   // Relations
   inventory      Inventory[]
@@ -49,6 +52,7 @@ model Product {
   recentlyViewed RecentlyViewed[]
   savedItems     SavedItem[]
   reviews        ProductReview[]
+  inventoryAuditLogs InventoryAuditLog[]
 
   @@map("products")
 }
@@ -64,9 +68,33 @@ model Inventory {
 
   // Relations
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  auditLogs InventoryAuditLog[]
 
   @@unique([productId, size])
   @@map("inventory")
+}
+
+// Inventory audit trail for tracking all changes
+model InventoryAuditLog {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  inventoryId      String   @map("inventory_id") @db.Uuid
+  productId        String   @map("product_id") @db.Uuid
+  size             String   @db.VarChar(10)
+  previousQuantity Int      @map("previous_quantity")
+  newQuantity      Int      @map("new_quantity")
+  changeAmount     Int      @map("change_amount")
+  changeType       String   @map("change_type") @db.VarChar(20) // 'manual', 'sale', 'return', 'adjustment'
+  adminUserId      String?  @map("admin_user_id") @db.Uuid
+  adminEmail       String?  @map("admin_email") @db.VarChar(255)
+  notes            String?  @db.Text
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  // Relations
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  adminUser User?     @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+
+  @@map("inventory_audit_logs")
 }
 
 // Orders table
@@ -170,6 +198,7 @@ model Customer {
   lastName      String   @map("last_name") @db.VarChar(100)
   phone         String?  @db.VarChar(20)
   dateOfBirth   DateTime? @map("date_of_birth") @db.Date
+  profilePicture String? @map("profile_picture") @db.VarChar(500)
   emailVerified Boolean  @default(false) @map("email_verified")
   isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now()) @map("created_at")

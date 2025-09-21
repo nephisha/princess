@@ -10,6 +10,7 @@ export interface DatabaseProduct {
   colors: string[]; // JSON array
   featured: boolean;
   active: boolean;
+  draft: boolean;
   createdAt: Date;
   updatedAt: Date;
   inventory?: DatabaseInventory[];
@@ -58,6 +59,7 @@ export function convertDatabaseProductToProduct(dbProduct: any): Product {
     colors: Array.isArray(dbProduct.colors) ? dbProduct.colors : [],
     featured: dbProduct.featured,
     active: dbProduct.active,
+    draft: dbProduct.draft || false,
     createdAt: dbProduct.createdAt,
     updatedAt: dbProduct.updatedAt,
     stock,

@@ -19,6 +19,7 @@ export const sampleProducts: Product[] = [
     stock: { '2T': 8, '3T': 6, '4T': 10, '5T': 7, '6': 9, '7': 5, '8': 4 },
     featured: true,
     active: true,
+    draft: false,
     emoji: '👑',
     rating: 4.9,
     reviews: 127,
@@ -41,6 +42,7 @@ export const sampleProducts: Product[] = [
     stock: { '2T': 6, '3T': 8, '4T': 5, '5T': 9, '6': 7, '7': 6, '8': 3 },
     featured: true,
     active: true,
+    draft: false,
     emoji: '🦄',
     rating: 4.8,
     reviews: 89,
@@ -62,6 +64,7 @@ export const sampleProducts: Product[] = [
     stock: { '2T': 7, '3T': 9, '4T': 6, '5T': 8, '6': 5, '7': 4, '8': 2 },
     featured: true,
     active: true,
+    draft: false,
     emoji: '🦋',
     rating: 4.7,
     reviews: 156,
@@ -83,6 +86,7 @@ export const sampleProducts: Product[] = [
     stock: { '2T': 4, '3T': 7, '4T': 8, '5T': 6, '6': 9, '7': 5, '8': 3 },
     featured: false,
     active: true,
+    draft: false,
     emoji: '🧜‍♀️',
     rating: 4.9,
     reviews: 203,
@@ -104,6 +108,7 @@ export const sampleProducts: Product[] = [
     stock: { '2T': 3, '3T': 5, '4T': 4, '5T': 6, '6': 7, '7': 3, '8': 2 },
     featured: true,
     active: true,
+    draft: false,
     emoji: '✨',
     rating: 5.0,
     reviews: 78,
@@ -125,6 +130,7 @@ export const sampleProducts: Product[] = [
     stock: { '2T': 10, '3T': 8, '4T': 12, '5T': 9, '6': 6, '7': 4, '8': 2 },
     featured: false,
     active: true,
+    draft: false,
     emoji: '🌻',
     rating: 4.6,
     reviews: 92,
@@ -146,6 +152,7 @@ export const sampleProducts: Product[] = [
     stock: { '2T': 5, '3T': 7, '4T': 6, '5T': 8, '6': 4, '7': 3, '8': 2 },
     featured: true,
     active: true,
+    draft: false,
     emoji: '🧚‍♀️',
     rating: 4.8,
     reviews: 94,
@@ -168,6 +175,7 @@ export const sampleProducts: Product[] = [
     stock: { '3T': 3, '4T': 4, '5T': 5, '6': 6, '7': 2, '8': 1 },
     featured: false,
     active: true,
+    draft: false,
     emoji: '👸',
     rating: 4.9,
     reviews: 67,
@@ -179,7 +187,7 @@ export const sampleProducts: Product[] = [
 export const categories = [
   'All Collections',
   'Princess Collection',
-  'Fantasy Collection', 
+  'Fantasy Collection',
   'Garden Collection',
   'Ocean Collection',
   'Royal Collection',
@@ -207,7 +215,7 @@ export const getPublicProducts = async (): Promise<Product[]> => {
         createdAt: dbProduct.createdAt,
         updatedAt: dbProduct.updatedAt,
         // Convert inventory to stock object
-        stock: dbProduct.inventory ? 
+        stock: dbProduct.inventory ?
           dbProduct.inventory.reduce((acc: any, inv: any) => {
             acc[inv.size] = inv.quantity;
             return acc;
@@ -234,7 +242,7 @@ export const getProducts = async (): Promise<Product[]> => {
     // Import ProductService dynamically to avoid issues in client-side code
     const { ProductService } = await import('@/lib/services/product-service');
     const { products } = await ProductService.getAll({ includeInventory: true });
-    
+
     // Convert database products to frontend format using the conversion function
     const { convertDatabaseProductToProduct } = await import('@/types/database');
     return products.map(convertDatabaseProductToProduct);

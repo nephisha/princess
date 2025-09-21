@@ -1,62 +1,168 @@
-import { NextRequest } from "next/server"
-import { WishlistService } from "@/lib/services/wishlist-service"
-import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse, createValidationErrorResponse } from "@/lib/api-middleware"
-import { validateAndSanitize, addToWishlistSchema, removeFromWishlistSchema, formatValidationErrors } from "@/lib/validation"
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { CustomerService } from '@/lib/services/customer-service';
+import { prisma } from '@/lib/database';
 
-// POST /api/wishlist/default/items - Add item to default wishlist
-async function handlePost(request: NextRequest & { user: any }) {
+export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    
-    const validation = validateAndSanitize(addToWishlistSchema, body)
-    if (!validation.success) {
-      return createValidationErrorResponse(formatValidationErrors(validation.errors))
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user?.email) {
+      return NextResponse.json({
+        error: 'Please sign in to add items to wishlist',
+        requiresAuth: true
+      }, { status: 401 });
     }
 
-    const customerId = request.user.id
-    
-    const item = await WishlistService.addToDefault(
-      customerId,
-      validation.data.productId,
-      validation.data.size,
-      validation.data.color
-    )
+    const { productId, size, color } = await request.json();
 
-    return createSuccessResponse(item, 201)
+    if (!productId) {
+      return NextResponse.json({ error: 'Product ID is required' }, { status: 400 });
+    }
+
+    // Verify product exists
+    const product = await prisma.product.findUnique({
+      where: { id: productId }
+    });
+
+    if (!product) {
+      return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+    }
+
+    // Get or create customer
+    let customer = await CustomerService.getByEmail(session.user.email);
+    if (!customer) {
+      const newCustomer = await CustomerService.create({
+        email: session.user.email,
+        firstName: session.user.name?.split(' ')[0] || 'Customer',
+        lastName: session.user.name?.split(' ').slice(1).join(' ') || '',
+      });
+      // Cast to the expected type since we don't need addresses here
+      customer = { ...newCustomer, addresses: [] };
+    }
+
+    // Get or create default wishlist
+    let wishlist = await prisma.wishlist.findFirst({
+      where: {
+        customerId: customer.id,
+        isDefault: true,
+      },
+    });
+
+    if (!wishlist) {
+      wishlist = await prisma.wishlist.create({
+        data: {
+          customerId: customer.id,
+          name: 'My Wishlist',
+          isDefault: true,
+          isPublic: false,
+        },
+      });
+    }
+
+    // Check if item already exists (without size/color for simplicity)
+    const existingItem = await prisma.wishlistItem.findFirst({
+      where: {
+        wishlistId: wishlist.id,
+        productId,
+      },
+    });
+
+    if (existingItem) {
+      return NextResponse.json({
+        success: true,
+        message: 'Item already in wishlist',
+        item: existingItem
+      });
+    }
+
+    // Add item to wishlist
+    const wishlistItem = await prisma.wishlistItem.create({
+      data: {
+        wishlistId: wishlist.id,
+        productId,
+        size: size || null,
+        color: color || null,
+      },
+      include: {
+        product: true,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      item: wishlistItem,
+      message: 'Item added to wishlist successfully'
+    });
   } catch (error) {
-    console.error('Error adding item to default wishlist:', error)
-    if (error instanceof Error && error.message.includes('already exists')) {
-      return createErrorResponse(error.message, 409)
-    }
-    return createErrorResponse('Failed to add item to default wishlist', 500)
+    console.error('Error adding to wishlist:', error);
+    return NextResponse.json({
+      error: 'Failed to add to wishlist',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, { status: 500 });
   }
 }
 
-// DELETE /api/wishlist/default/items - Remove item from default wishlist
-async function handleDelete(request: NextRequest & { user: any }) {
+export async function DELETE(request: NextRequest) {
   try {
-    const body = await request.json()
-    
-    const validation = validateAndSanitize(removeFromWishlistSchema, body)
-    if (!validation.success) {
-      return createValidationErrorResponse(formatValidationErrors(validation.errors))
+    const session = await getServerSession(authOptions);
+
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const customerId = request.user.id
-    
-    await WishlistService.removeFromDefault(
-      customerId,
-      validation.data.productId,
-      validation.data.size,
-      validation.data.color
-    )
+    const { productId, size, color } = await request.json();
 
-    return createSuccessResponse({ message: 'Item removed from default wishlist' })
+    if (!productId) {
+      return NextResponse.json({ error: 'Product ID is required' }, { status: 400 });
+    }
+
+    // Get customer
+    const customer = await CustomerService.getByEmail(session.user.email);
+    if (!customer) {
+      return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
+    }
+
+    // Get default wishlist
+    const wishlist = await prisma.wishlist.findFirst({
+      where: {
+        customerId: customer.id,
+        isDefault: true,
+      },
+    });
+
+    if (!wishlist) {
+      return NextResponse.json({ error: 'Wishlist not found' }, { status: 404 });
+    }
+
+    // Remove item from wishlist
+    const whereClause: any = {
+      wishlistId: wishlist.id,
+      productId,
+    };
+
+    // Only add size/color to where clause if they are provided
+    if (size !== undefined) {
+      whereClause.size = size;
+    }
+    if (color !== undefined) {
+      whereClause.color = color;
+    }
+
+    const deletedItem = await prisma.wishlistItem.deleteMany({
+      where: whereClause,
+    });
+
+    return NextResponse.json({
+      success: true,
+      deletedCount: deletedItem.count,
+    });
   } catch (error) {
-    console.error('Error removing item from default wishlist:', error)
-    return createErrorResponse('Failed to remove item from default wishlist', 500)
+    console.error('Error removing from wishlist:', error);
+    return NextResponse.json({
+      error: 'Failed to remove from wishlist',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, { status: 500 });
   }
 }
-
-export const POST = createAuthenticatedHandler(handlePost, { rateLimit: "api" })
-export const DELETE = createAuthenticatedHandler(handleDelete, { rateLimit: "api" })

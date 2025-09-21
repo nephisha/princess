@@ -7,7 +7,7 @@ import { prisma } from '@/lib/database';
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    
+
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -19,26 +19,39 @@ export async function GET(request: NextRequest) {
 
     // Get customer or create one if it doesn't exist
     let customer = await CustomerService.getByEmail(session.user.email);
-    
+
     if (!customer) {
       // Create customer record from user session data
       try {
-        customer = await CustomerService.create({
+        const newCustomer = await CustomerService.create({
           email: session.user.email,
           firstName: session.user.name?.split(' ')[0] || 'Customer',
           lastName: session.user.name?.split(' ').slice(1).join(' ') || '',
         });
+        // Get the customer with addresses
+        customer = await CustomerService.getByEmail(newCustomer.email, true);
       } catch (error) {
         console.error('Error creating customer record:', error);
         return NextResponse.json({ error: 'Failed to create customer record' }, { status: 500 });
       }
     }
 
-    // Build where clause
+    if (!customer) {
+      return NextResponse.json({ error: 'Failed to get or create customer record' }, { status: 500 });
+    }
+
+    // Build where clause - search by both customer relationship AND email
     const where: any = {
-      customerOrder: {
-        customerId: customer.id,
-      },
+      OR: [
+        {
+          customerOrder: {
+            customerId: customer.id,
+          },
+        },
+        {
+          customerEmail: session.user.email,
+        }
+      ]
     };
 
     if (status) {
@@ -65,6 +78,7 @@ export async function GET(request: NextRequest) {
             orderBy: { createdAt: 'desc' },
             take: 1,
           },
+          customerOrder: true,
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
@@ -72,6 +86,23 @@ export async function GET(request: NextRequest) {
       }),
       prisma.order.count({ where }),
     ]);
+
+    // Link orders to customer if they aren't already linked
+    for (const order of orders) {
+      if (!order.customerOrder && order.customerEmail === session.user.email) {
+        try {
+          await prisma.customerOrder.create({
+            data: {
+              customerId: customer.id,
+              orderId: order.id,
+            },
+          });
+        } catch (error) {
+          // Ignore if already exists
+          console.log('Customer order link already exists or failed to create:', error);
+        }
+      }
+    }
 
     return NextResponse.json({
       orders,

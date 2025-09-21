@@ -76,7 +76,7 @@ export default function OrdersPage() {
         page: currentPage.toString(),
         limit: "10",
       })
-      
+
       if (selectedStatus) {
         params.append("status", selectedStatus)
       }
@@ -85,7 +85,7 @@ export default function OrdersPage() {
       if (!response.ok) {
         throw new Error("Failed to fetch orders")
       }
-      
+
       const data: OrdersResponse = await response.json()
       setOrders(data.orders)
       setTotalPages(data.pagination.pages)
@@ -165,7 +165,7 @@ export default function OrdersPage() {
               <h1 className="text-3xl font-bold text-gray-900">Order History</h1>
               <p className="text-gray-600">Track and manage your orders</p>
             </div>
-            
+
             {/* Status Filter */}
             <div>
               <select
@@ -209,7 +209,11 @@ export default function OrdersPage() {
             </div>
           ) : (
             orders.map((order) => (
-              <div key={order.id} className="bg-white shadow rounded-lg overflow-hidden">
+              <div
+                key={order.id}
+                className="bg-white shadow rounded-lg overflow-hidden hover:shadow-lg transition-shadow cursor-pointer"
+                onClick={() => router.push(`/account/orders/${order.id}`)}
+              >
                 {/* Order Header */}
                 <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
                   <div className="flex items-center justify-between">
@@ -227,17 +231,17 @@ export default function OrdersPage() {
                         <span className="ml-1 capitalize">{order.status.toLowerCase()}</span>
                       </Badge>
                     </div>
-                    
+
                     <div className="text-right">
                       <p className="text-lg font-semibold text-gray-900">
-                        ${order.totalAmount.toFixed(2)}
+                        ${typeof order.totalAmount === 'number' ? order.totalAmount.toFixed(2) : parseFloat(order.totalAmount).toFixed(2)}
                       </p>
                       <p className="text-sm text-gray-600">
                         {order.items.reduce((sum, item) => sum + item.quantity, 0)} items
                       </p>
                     </div>
                   </div>
-                  
+
                   {/* Tracking Info */}
                   {order.trackingNumber && (
                     <div className="mt-3 p-3 bg-blue-50 rounded-md">
@@ -278,7 +282,7 @@ export default function OrdersPage() {
                             </div>
                           )}
                         </div>
-                        
+
                         <div className="flex-1 min-w-0">
                           <h4 className="text-sm font-medium text-gray-900 truncate">
                             {item.product.name}
@@ -289,13 +293,13 @@ export default function OrdersPage() {
                             {item.color && <span>Color: {item.color}</span>}
                           </div>
                         </div>
-                        
+
                         <div className="text-right">
                           <p className="text-sm font-medium text-gray-900">
-                            ${item.totalPrice.toFixed(2)}
+                            ${typeof item.totalPrice === 'number' ? item.totalPrice.toFixed(2) : parseFloat(item.totalPrice).toFixed(2)}
                           </p>
                           <p className="text-sm text-gray-600">
-                            ${item.unitPrice.toFixed(2)} each
+                            ${typeof item.unitPrice === 'number' ? item.unitPrice.toFixed(2) : parseFloat(item.unitPrice).toFixed(2)} each
                           </p>
                         </div>
                       </div>
@@ -309,24 +313,28 @@ export default function OrdersPage() {
                     <div className="space-y-1">
                       <div className="flex justify-between">
                         <span className="text-gray-600">Subtotal:</span>
-                        <span className="text-gray-900">${order.subtotalAmount.toFixed(2)}</span>
+                        <span className="text-gray-900">${typeof order.subtotalAmount === 'number' ? order.subtotalAmount.toFixed(2) : parseFloat(order.subtotalAmount).toFixed(2)}</span>
                       </div>
                       {order.taxAmount > 0 && (
                         <div className="flex justify-between">
                           <span className="text-gray-600">Tax:</span>
-                          <span className="text-gray-900">${order.taxAmount.toFixed(2)}</span>
+                          <span className="text-gray-900">${typeof order.taxAmount === 'number' ? order.taxAmount.toFixed(2) : parseFloat(order.taxAmount).toFixed(2)}</span>
                         </div>
                       )}
                       {order.shippingAmount > 0 && (
                         <div className="flex justify-between">
                           <span className="text-gray-600">Shipping:</span>
-                          <span className="text-gray-900">${order.shippingAmount.toFixed(2)}</span>
+                          <span className="text-gray-900">${typeof order.shippingAmount === 'number' ? order.shippingAmount.toFixed(2) : parseFloat(order.shippingAmount).toFixed(2)}</span>
                         </div>
                       )}
                     </div>
-                    
+
                     <Link href={`/account/orders/${order.id}`}>
-                      <Button variant="outline" size="sm">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <Eye className="h-4 w-4 mr-2" />
                         View Details
                       </Button>
@@ -348,11 +356,11 @@ export default function OrdersPage() {
             >
               Previous
             </Button>
-            
+
             <span className="px-4 py-2 text-sm text-gray-700">
               Page {currentPage} of {totalPages}
             </span>
-            
+
             <Button
               variant="outline"
               onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}

@@ -11,10 +11,18 @@ export interface CreateProductData {
   colors?: string[];
   featured?: boolean;
   active?: boolean;
+  draft?: boolean;
 }
 
 export interface UpdateProductData extends Partial<CreateProductData> {
   id: string;
+}
+
+export interface ProductStatusData {
+  id: string;
+  active?: boolean;
+  featured?: boolean;
+  draft?: boolean;
 }
 
 export interface ProductWithInventory extends Product {
@@ -26,18 +34,38 @@ export class ProductService {
    * Create a new product
    */
   static async create(data: CreateProductData): Promise<Product> {
-    return await prisma.product.create({
-      data: {
-        name: data.name,
-        description: data.description,
-        price: data.price,
-        category: data.category,
-        images: data.images || [],
-        sizes: data.sizes || [],
-        colors: data.colors || [],
-        featured: data.featured || false,
-        active: data.active !== false, // Default to true unless explicitly false
-      },
+    return await withTransaction(async (tx) => {
+      // Create the product
+      const product = await tx.product.create({
+        data: {
+          name: data.name,
+          description: data.description,
+          price: data.price,
+          category: data.category,
+          images: data.images || [],
+          sizes: data.sizes || [],
+          colors: data.colors || [],
+          featured: data.featured || false,
+          active: data.active !== false, // Default to true unless explicitly false
+          draft: data.draft || false,
+        },
+      });
+
+      // Create inventory records for each size with 0 initial quantity
+      if (data.sizes && data.sizes.length > 0) {
+        const inventoryRecords = data.sizes.map(size => ({
+          productId: product.id,
+          size,
+          quantity: 0,
+          reservedQuantity: 0,
+        }));
+
+        await tx.inventory.createMany({
+          data: inventoryRecords,
+        });
+      }
+
+      return product;
     });
   }
 
@@ -60,6 +88,7 @@ export class ProductService {
     category?: string;
     featured?: boolean;
     active?: boolean;
+    draft?: boolean;
     search?: string;
     page?: number;
     limit?: number;
@@ -69,13 +98,14 @@ export class ProductService {
       category,
       featured,
       active = true,
+      draft = false, // Default to non-draft products for customer-facing API
       search,
       page = 1,
       limit = 20,
       includeInventory = false,
     } = options;
 
-    const where: any = { active };
+    const where: any = { active, draft };
 
     if (category) {
       where.category = category;
@@ -116,7 +146,7 @@ export class ProductService {
    */
   static async update(data: UpdateProductData): Promise<Product> {
     const { id, ...updateData } = data;
-    
+
     return await prisma.product.update({
       where: { id },
       data: updateData,
@@ -142,7 +172,7 @@ export class ProductService {
       await tx.inventory.deleteMany({
         where: { productId: id },
       });
-      
+
       // Delete the product
       await tx.product.delete({
         where: { id },
@@ -222,5 +252,160 @@ export class ProductService {
     });
 
     return result.map(item => item.category);
+  }
+
+  /**
+   * Update product status (active, featured, draft)
+   */
+  static async updateStatus(data: ProductStatusData): Promise<Product> {
+    const { id, ...statusData } = data;
+
+    return await prisma.product.update({
+      where: { id },
+      data: statusData,
+    });
+  }
+
+  /**
+   * Activate product (set active to true, draft to false)
+   */
+  static async activate(id: string): Promise<Product> {
+    return await prisma.product.update({
+      where: { id },
+      data: {
+        active: true,
+        draft: false,
+      },
+    });
+  }
+
+  /**
+   * Deactivate product (set active to false)
+   */
+  static async deactivate(id: string): Promise<Product> {
+    return await prisma.product.update({
+      where: { id },
+      data: { active: false },
+    });
+  }
+
+  /**
+   * Set product as draft
+   */
+  static async setDraft(id: string, isDraft: boolean = true): Promise<Product> {
+    return await prisma.product.update({
+      where: { id },
+      data: {
+        draft: isDraft,
+        // If setting as draft, also deactivate
+        ...(isDraft && { active: false }),
+      },
+    });
+  }
+
+  /**
+   * Toggle featured status
+   */
+  static async toggleFeatured(id: string): Promise<Product> {
+    const product = await this.getById(id);
+    if (!product) {
+      throw new Error('Product not found');
+    }
+
+    return await prisma.product.update({
+      where: { id },
+      data: { featured: !product.featured },
+    });
+  }
+
+  /**
+   * Get products by status (for admin)
+   */
+  static async getByStatus(options: {
+    active?: boolean;
+    draft?: boolean;
+    featured?: boolean;
+    page?: number;
+    limit?: number;
+    includeInventory?: boolean;
+  } = {}): Promise<{ products: ProductWithInventory[]; total: number }> {
+    const {
+      active,
+      draft,
+      featured,
+      page = 1,
+      limit = 20,
+      includeInventory = false,
+    } = options;
+
+    const where: any = {};
+
+    if (active !== undefined) {
+      where.active = active;
+    }
+
+    if (draft !== undefined) {
+      where.draft = draft;
+    }
+
+    if (featured !== undefined) {
+      where.featured = featured;
+    }
+
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        include: {
+          inventory: includeInventory,
+        },
+        orderBy: [
+          { featured: 'desc' },
+          { createdAt: 'desc' },
+        ],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    return { products, total };
+  }
+
+  /**
+   * Bulk update product status
+   */
+  static async bulkUpdateStatus(updates: Array<{
+    id: string;
+    active?: boolean;
+    featured?: boolean;
+    draft?: boolean;
+  }>): Promise<{ success: boolean; errors?: string[] }> {
+    try {
+      const result = await withTransaction(async (tx) => {
+        const errors: string[] = [];
+
+        for (const update of updates) {
+          try {
+            const { id, ...statusData } = update;
+            await tx.product.update({
+              where: { id },
+              data: statusData,
+            });
+          } catch (error) {
+            errors.push(`Failed to update product ${update.id}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+          }
+        }
+
+        return { success: errors.length === 0, errors: errors.length > 0 ? errors : undefined };
+      });
+
+      return result;
+    } catch (error) {
+      console.error('Error in bulk status update:', error);
+      return {
+        success: false,
+        errors: [error instanceof Error ? error.message : 'Unknown error occurred']
+      };
+    }
   }
 }

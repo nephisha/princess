@@ -51,7 +51,7 @@ async function findUserByEmail(email: string): Promise<User | null> {
     const user = await prisma.user.findUnique({
       where: { email }
     })
-    
+
     if (user) {
       return user
     }
@@ -76,7 +76,7 @@ async function findUserByEmail(email: string): Promise<User | null> {
 
     return null
   } catch (error) {
-    console.error("Error finding user by email:", error)
+    // Error finding user by email
     return null
   }
 }
@@ -93,7 +93,6 @@ async function createUser(userData: z.infer<typeof registerSchema>): Promise<Use
     })
     return newUser
   } catch (error) {
-    console.error("Error creating user:", error)
     throw new Error("Failed to create user")
   }
 }
@@ -139,7 +138,6 @@ const providers: any[] = [
           role: user.role,
         }
       } catch (error) {
-        console.error("Authentication error:", error)
         return null
       }
     }
@@ -160,10 +158,10 @@ export const authOptions: NextAuthOptions = {
   providers,
   session: {
     strategy: "jwt",
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: 30 * 24 * 60 * 60, // 30 days (will be overridden by remember me)
   },
   jwt: {
-    maxAge: 30 * 24 * 60 * 60, // 30 days
+    maxAge: 30 * 24 * 60 * 60, // 30 days (will be overridden by remember me)
   },
   callbacks: {
     async jwt({ token, user, account }) {
@@ -172,7 +170,7 @@ export const authOptions: NextAuthOptions = {
         token.role = user.role
         token.id = user.id
       }
-      
+
       // Handle Google OAuth
       if (account?.provider === "google" && user) {
         // Check if user exists, if not create them as customer
@@ -189,7 +187,7 @@ export const authOptions: NextAuthOptions = {
         token.role = existingUser.role
         token.id = existingUser.id
       }
-      
+
       return token
     },
     async session({ session, token }) {
@@ -211,13 +209,13 @@ export const authOptions: NextAuthOptions = {
   },
   events: {
     async signIn({ user, account, profile }) {
-      console.log(`User ${user.email} signed in with ${account?.provider}`)
+      // Sign in event handled
     },
     async signOut({ session, token }) {
-      console.log(`User signed out`)
+      // Sign out event handled
     },
   },
-  debug: process.env.NODE_ENV === "development",
+  debug: false,
 }
 
 // Export helper functions for registration

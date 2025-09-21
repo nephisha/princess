@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { WishlistService } from "@/lib/services/wishlist-service"
-import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse, createValidationErrorResponse } from "@/lib/api-middleware"
+import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse, createValidationErrorResponse, AuthenticatedRequest } from "@/lib/api-middleware"
 import { validateAndSanitize, formatValidationErrors } from "@/lib/validation"
 import { z } from "zod"
 
@@ -15,16 +15,20 @@ const syncWishlistSchema = z.object({
 })
 
 // POST /api/wishlist/sync - Sync wishlist items for authenticated user
-async function handlePost(request: NextRequest & { user: any }) {
+async function handlePost(request: AuthenticatedRequest) {
   try {
     const body = await request.json()
-    
+
     const validation = validateAndSanitize(syncWishlistSchema, body)
     if (!validation.success) {
       return createValidationErrorResponse(formatValidationErrors(validation.errors))
     }
 
-    const customerId = request.user.id
+    const customerId = request.user?.id
+    if (!customerId) {
+      return createErrorResponse('User not authenticated', 401)
+    }
+
     const { items } = validation.data
 
     // Get or create default wishlist
@@ -83,13 +87,16 @@ async function handlePost(request: NextRequest & { user: any }) {
 }
 
 // GET /api/wishlist/sync - Get sync status and last sync time
-async function handleGet(request: NextRequest & { user: any }) {
+async function handleGet(request: AuthenticatedRequest) {
   try {
-    const customerId = request.user.id
-    
+    const customerId = request.user?.id
+    if (!customerId) {
+      return createErrorResponse('User not authenticated', 401)
+    }
+
     // Get default wishlist with items
     const defaultWishlist = await WishlistService.getDefaultWishlist(customerId, true)
-    
+
     const syncStatus = {
       lastSyncTime: defaultWishlist.updatedAt,
       itemCount: defaultWishlist.items?.length || 0,

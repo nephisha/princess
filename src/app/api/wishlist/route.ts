@@ -1,68 +1,118 @@
-import { NextRequest } from "next/server"
-import { WishlistService } from "@/lib/services/wishlist-service"
-import { createAuthenticatedHandler, createErrorResponse, createSuccessResponse, createValidationErrorResponse } from "@/lib/api-middleware"
-import { validateAndSanitize, createWishlistSchema, wishlistQuerySchema, formatValidationErrors } from "@/lib/validation"
+import { NextRequest, NextResponse } from "next/server"
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { CustomerService } from '@/lib/services/customer-service'
+import { prisma } from '@/lib/database'
 
 // GET /api/wishlist - Get customer's wishlists
-async function handleGet(request: NextRequest & { user: any }) {
+export async function GET(request: NextRequest) {
   try {
+    const session = await getServerSession(authOptions)
+
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const { searchParams } = new URL(request.url)
-    const queryData = {
-      includeItems: searchParams.get('includeItems') === 'true',
-      page: parseInt(searchParams.get('page') || '1'),
-      limit: parseInt(searchParams.get('limit') || '20'),
+    const includeItems = searchParams.get('includeItems') === 'true'
+
+    // Get or create customer record
+    let customer = await CustomerService.getByEmail(session.user.email)
+
+    if (!customer) {
+      const newCustomer = await CustomerService.create({
+        email: session.user.email,
+        firstName: session.user.name?.split(' ')[0] || 'Customer',
+        lastName: session.user.name?.split(' ').slice(1).join(' ') || '',
+      })
+      // Cast to the expected type since we don't need addresses here
+      customer = { ...newCustomer, addresses: [] };
     }
 
-    const validation = validateAndSanitize(wishlistQuerySchema, queryData)
-    if (!validation.success) {
-      return createValidationErrorResponse(formatValidationErrors(validation.errors))
+    // Get wishlists
+    const wishlists = await prisma.wishlist.findMany({
+      where: {
+        customerId: customer.id
+      },
+      include: {
+        items: includeItems ? {
+          include: {
+            product: true
+          }
+        } : false
+      }
+    })
+
+    // If no wishlists exist, create a default one
+    if (wishlists.length === 0) {
+      const defaultWishlist = await prisma.wishlist.create({
+        data: {
+          customerId: customer.id,
+          name: 'My Wishlist',
+          isDefault: true,
+          isPublic: false,
+        },
+        include: {
+          items: includeItems ? {
+            include: {
+              product: true
+            }
+          } : false
+        }
+      })
+      wishlists.push(defaultWishlist)
     }
 
-    const { includeItems } = validation.data
-
-    // For now, we'll use the user's email as customerId
-    // In a real implementation, you'd have a proper customer ID mapping
-    const customerId = request.user.id
-
-    const wishlists = await WishlistService.getByCustomer(customerId, includeItems)
-
-    return createSuccessResponse({
+    return NextResponse.json({
+      success: true,
       wishlists,
       total: wishlists.length
     })
   } catch (error) {
     console.error('Error fetching wishlists:', error)
-    return createErrorResponse('Failed to fetch wishlists', 500)
+    return NextResponse.json({ error: 'Failed to fetch wishlists' }, { status: 500 })
   }
 }
 
 // POST /api/wishlist - Create a new wishlist
-async function handlePost(request: NextRequest & { user: any }) {
+export async function POST(request: NextRequest) {
   try {
+    const session = await getServerSession(authOptions)
+
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const body = await request.json()
-    
-    const validation = validateAndSanitize(createWishlistSchema, body)
-    if (!validation.success) {
-      return createValidationErrorResponse(formatValidationErrors(validation.errors))
+
+    // Get or create customer record
+    let customer = await CustomerService.getByEmail(session.user.email)
+
+    if (!customer) {
+      const newCustomer = await CustomerService.create({
+        email: session.user.email,
+        firstName: session.user.name?.split(' ')[0] || 'Customer',
+        lastName: session.user.name?.split(' ').slice(1).join(' ') || '',
+      })
+      // Cast to the expected type since we don't need addresses here
+      customer = { ...newCustomer, addresses: [] };
     }
 
-    const customerId = request.user.id
-    const wishlistData = {
-      customerId,
-      ...validation.data
-    }
+    const wishlist = await prisma.wishlist.create({
+      data: {
+        customerId: customer.id,
+        name: body.name || 'My Wishlist',
+        isDefault: body.isDefault || true,
+        isPublic: body.isPublic || false,
+      }
+    })
 
-    const wishlist = await WishlistService.create(wishlistData)
-
-    return createSuccessResponse(wishlist, 201)
+    return NextResponse.json({
+      success: true,
+      wishlist
+    })
   } catch (error) {
     console.error('Error creating wishlist:', error)
-    if (error instanceof Error && error.message.includes('already exists')) {
-      return createErrorResponse(error.message, 409)
-    }
-    return createErrorResponse('Failed to create wishlist', 500)
+    return NextResponse.json({ error: 'Failed to create wishlist' }, { status: 500 })
   }
 }
-
-export const GET = createAuthenticatedHandler(handleGet, { rateLimit: "api" })
-export const POST = createAuthenticatedHandler(handlePost, { rateLimit: "api" })

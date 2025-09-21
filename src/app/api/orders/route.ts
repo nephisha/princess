@@ -1,156 +1,133 @@
-import { NextRequest } from 'next/server';
-import { OrderService } from '@/lib/services/order-service';
-import { 
-  createApiHandler, 
-  createSuccessResponse, 
-  createValidationErrorResponse, 
-  createErrorResponse,
-  AuthenticatedRequest 
-} from '@/lib/api-middleware';
-import { 
-  createOrderApiSchema, 
-  orderFiltersSchema,
-  validateAndSanitize, 
-  formatValidationErrors 
-} from '@/lib/validation';
-import { z } from 'zod';
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { CustomerService } from '@/lib/services/customer-service';
+import { prisma } from '@/lib/database';
 
-// GET - Fetch orders with filtering and pagination
-const getHandler = createApiHandler(async (request: AuthenticatedRequest) => {
+export async function POST(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    
-    // Parse query parameters
-    const queryParams = {
-      status: searchParams.get('status') || undefined,
-      paymentStatus: searchParams.get('paymentStatus') || undefined,
-      customerEmail: searchParams.get('customerEmail') || undefined,
-      orderNumber: searchParams.get('orderNumber') || undefined,
-      dateFrom: searchParams.get('dateFrom') || undefined,
-      dateTo: searchParams.get('dateTo') || undefined,
-      page: searchParams.get('page') || '1',
-      limit: searchParams.get('limit') || '20',
+    console.log('Order creation request received');
+    const session = await getServerSession(authOptions);
+    const body = await request.json();
+
+    console.log('Order request body:', JSON.stringify(body, null, 2));
+
+    const {
+      items,
+      customerInfo,
+      shippingAddress,
+      paymentMethod,
+      subtotal,
+      tax,
+      shipping,
+      total,
+      specialInstructions,
+      giftWrap,
+      giftMessage
+    } = body;
+
+    // Validate required fields
+    if (!items || !customerInfo || !shippingAddress || !total) {
+      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+
+    // Generate order number
+    const orderNumber = `LPB-${Date.now().toString().slice(-6)}`;
+
+    // Get or create customer
+    let customer = null;
+    if (session?.user?.email) {
+      customer = await CustomerService.getByEmail(session.user.email);
+      if (!customer) {
+        customer = await CustomerService.create({
+          email: session.user.email,
+          firstName: customerInfo.parentName.split(' ')[0] || 'Customer',
+          lastName: customerInfo.parentName.split(' ').slice(1).join(' ') || '',
+          phone: customerInfo.parentPhone,
+        });
+      }
+    }
+
+    // Use OrderService to create order with inventory management
+    const { OrderService } = await import('@/lib/services/order-service');
+
+    // Validate that all required fields are present
+    if (!customerInfo.parentName || !customerInfo.parentEmail) {
+      return NextResponse.json({ error: 'Parent name and email are required' }, { status: 400 });
+    }
+
+    if (!shippingAddress.address || !shippingAddress.city || !shippingAddress.state || !shippingAddress.zipCode) {
+      return NextResponse.json({ error: 'Complete shipping address is required' }, { status: 400 });
+    }
+
+    // Validate items
+    if (!Array.isArray(items) || items.length === 0) {
+      return NextResponse.json({ error: 'At least one item is required' }, { status: 400 });
+    }
+
+    for (const item of items) {
+      if (!item.id || !item.price || !item.quantity) {
+        return NextResponse.json({ error: 'Invalid item data' }, { status: 400 });
+      }
+    }
+
+    const orderData = {
+      customerEmail: customerInfo.parentEmail,
+      customerName: customerInfo.parentName,
+      customerPhone: customerInfo.parentPhone || undefined,
+      shippingAddress: {
+        firstName: customerInfo.parentName.split(' ')[0] || 'Customer',
+        lastName: customerInfo.parentName.split(' ').slice(1).join(' ') || '',
+        address1: shippingAddress.address,
+        city: shippingAddress.city,
+        state: shippingAddress.state,
+        postalCode: shippingAddress.zipCode,
+        country: shippingAddress.country || 'US',
+        phone: customerInfo.parentPhone || undefined,
+      },
+      items: items.map((item: any) => ({
+        productId: item.id,
+        quantity: parseInt(item.quantity) || 1,
+        size: item.size || undefined,
+        color: item.color || undefined,
+        unitPrice: parseFloat(item.price) || 0,
+      })),
+      notes: specialInstructions || undefined,
     };
 
-    // Validate query parameters
-    let filters;
-    try {
-      filters = orderFiltersSchema.parse(queryParams);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return createValidationErrorResponse(formatValidationErrors(error));
-      }
-      return createErrorResponse('Invalid query parameters', 400);
-    }
+    console.log('Creating order with data:', JSON.stringify(orderData, null, 2));
 
-    // Get orders with filtering and pagination
-    const result = await OrderService.getOrders(filters);
+    // Create order with inventory management
+    const { order } = await OrderService.createOrder(orderData, customer?.id);
 
-    return createSuccessResponse({
+    console.log('Order created successfully:', order.id);
+
+    // Confirm payment immediately (since this is a demo)
+    const confirmedOrder = await OrderService.confirmPayment(order.id, `demo_payment_${Date.now()}`);
+
+    console.log('Payment confirmed for order:', confirmedOrder.orderNumber);
+
+    return NextResponse.json({
       success: true,
-      orders: result.orders,
-      pagination: {
-        page: result.page,
-        limit: result.limit,
-        total: result.total,
-        totalPages: result.totalPages,
-      },
+      order: {
+        id: confirmedOrder.id,
+        orderNumber: confirmedOrder.orderNumber,
+        total: confirmedOrder.totalAmount,
+        status: confirmedOrder.status,
+        items: confirmedOrder.items
+      }
     });
   } catch (error) {
-    console.error('Error fetching orders:', error);
-    return createErrorResponse('Failed to fetch orders', 500);
-  }
-});
-
-// POST - Create new order
-const postHandler = createApiHandler(async (request: AuthenticatedRequest) => {
-  try {
-    const body = await request.json();
-    
-    // Validate and sanitize order data
-    const validation = validateAndSanitize(createOrderApiSchema, body);
-    if (!validation.success) {
-      return createValidationErrorResponse(formatValidationErrors(validation.errors));
-    }
-    
-    const orderData = validation.data;
-    
-    // Get customer ID if user is authenticated
-    let customerId: string | undefined;
-    if (request.user?.email) {
-      try {
-        const { CustomerService } = await import('@/lib/services/customer-service');
-        const customer = await CustomerService.getByEmail(request.user.email);
-        customerId = customer?.id;
-      } catch (error) {
-        console.warn('Could not link order to customer:', error);
-      }
-    }
-    
-    // Create the order
-    const { order, reservationId } = await OrderService.createOrder({
-      customerEmail: orderData.customerEmail,
-      customerName: orderData.customerName,
-      customerPhone: orderData.customerPhone,
-      shippingAddress: orderData.shippingAddress,
-      billingAddress: orderData.billingAddress,
-      items: orderData.items,
-      notes: orderData.notes,
-    }, customerId);
-    
-    return createSuccessResponse({ 
-      success: true, 
-      order: {
-        id: order.id,
-        orderNumber: order.orderNumber,
-        customerEmail: order.customerEmail,
-        customerName: order.customerName,
-        customerPhone: order.customerPhone,
-        shippingAddress: order.shippingAddress,
-        billingAddress: order.billingAddress,
-        subtotalAmount: Number(order.subtotalAmount),
-        taxAmount: Number(order.taxAmount),
-        shippingAmount: Number(order.shippingAmount),
-        totalAmount: Number(order.totalAmount),
-        status: order.status,
-        paymentStatus: order.paymentStatus,
-        notes: order.notes,
-        items: order.items.map(item => ({
-          id: item.id,
-          productId: item.productId,
-          product: {
-            id: item.product.id,
-            name: item.product.name,
-            price: Number(item.product.price),
-            images: item.product.images,
-          },
-          quantity: item.quantity,
-          size: item.size,
-          color: item.color,
-          unitPrice: Number(item.unitPrice),
-          totalPrice: Number(item.totalPrice),
-        })),
-        createdAt: order.createdAt,
-        updatedAt: order.updatedAt,
-      },
-      reservationId,
-      message: 'Order created successfully' 
-    }, 201);
-  } catch (error) {
     console.error('Error creating order:', error);
-    
-    // Handle specific error types
-    if (error instanceof Error) {
-      if (error.message.includes('not found') || error.message.includes('not available')) {
-        return createErrorResponse(error.message, 400);
-      }
-      if (error.message.includes('Insufficient stock')) {
-        return createErrorResponse(error.message, 409); // Conflict
-      }
-    }
-    
-    return createErrorResponse('Failed to create order', 500);
-  }
-});
+    console.error('Error stack:', error instanceof Error ? error.stack : 'No stack trace');
 
-export { getHandler as GET, postHandler as POST };
+    return NextResponse.json({
+      error: 'Failed to process order. Please try again.',
+      details: error instanceof Error ? error.message : 'Unknown error occurred',
+      debug: process.env.NODE_ENV === 'development' ? {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined
+      } : undefined
+    }, { status: 500 });
+  }
+}

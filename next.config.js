@@ -1,9 +1,19 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    domains: [
-      'images.unsplash.com',
-      'localhost'
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+        port: '3000',
+        pathname: '/**',
+      },
     ],
     formats: ['image/webp', 'image/avif'],
   },
@@ -11,11 +21,9 @@ const nextConfig = {
   poweredByHeader: false,
   generateEtags: false,
   eslint: {
-    // Allow production builds to successfully complete even if there are ESLint errors
     ignoreDuringBuilds: false,
   },
   typescript: {
-    // Allow production builds to successfully complete even if there are type errors
     ignoreBuildErrors: false,
   },
   async headers() {

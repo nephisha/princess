@@ -90,7 +90,7 @@ export function CartSidebar() {
                                 <li key={item.id} className="flex py-6">
                                   <div className="h-24 w-24 flex-shrink-0 overflow-hidden rounded-md border border-gray-200">
                                     <Image
-                                      src={item.image}
+                                      src={item.images?.[0] || '/api/placeholder/96/96'}
                                       alt={item.name}
                                       width={96}
                                       height={96}
@@ -102,9 +102,13 @@ export function CartSidebar() {
                                     <div>
                                       <div className="flex justify-between text-base font-medium text-gray-900">
                                         <h3>{item.name}</h3>
-                                        <p className="ml-4">{formatPrice(item.price)}</p>
+                                        <p className="ml-4">{item.formattedPrice || formatPrice(item.price)}</p>
                                       </div>
-                                      <p className="mt-1 text-sm text-gray-500">{item.category}</p>
+                                      <p className="mt-1 text-sm text-gray-500">
+                                        {item.category}
+                                        {item.size && <span className="ml-2">• Size: {item.size}</span>}
+                                        {item.color && <span className="ml-2">• {item.color}</span>}
+                                      </p>
                                     </div>
                                     <div className="flex flex-1 items-end justify-between text-sm">
                                       <div className="flex items-center space-x-2">
@@ -112,7 +116,7 @@ export function CartSidebar() {
                                           variant="outline"
                                           size="icon"
                                           className="h-8 w-8"
-                                          onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                                          onClick={() => updateQuantity(item.id, item.quantity - 1, item.size, item.color)}
                                         >
                                           <Minus className="h-3 w-3" />
                                         </Button>
@@ -123,7 +127,8 @@ export function CartSidebar() {
                                           variant="outline"
                                           size="icon"
                                           className="h-8 w-8"
-                                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                                          onClick={() => updateQuantity(item.id, item.quantity + 1, item.size, item.color)}
+                                          disabled={!!(item.maxQuantity && item.quantity >= item.maxQuantity)}
                                         >
                                           <Plus className="h-3 w-3" />
                                         </Button>
@@ -133,7 +138,7 @@ export function CartSidebar() {
                                         <Button
                                           variant="ghost"
                                           size="sm"
-                                          onClick={() => removeItem(item.id)}
+                                          onClick={() => removeItem(item.id, item.size, item.color)}
                                           className="text-indigo-600 hover:text-indigo-500"
                                         >
                                           Remove
@@ -159,7 +164,7 @@ export function CartSidebar() {
                           🚚 Free shipping on orders over $50! ✨
                         </p>
                         <div className="mt-6">
-                          <Button 
+                          <Button
                             onClick={handleCheckout}
                             className="w-full bg-gradient-to-r from-princess-pink to-fairy-purple text-white py-4 rounded-full font-playful font-bold text-lg hover:shadow-2xl transform hover:scale-105 transition-all duration-300"
                           >

@@ -15,26 +15,26 @@ interface CheckoutFormData {
   // Princess Information
   princessName: string
   princessAge: string
-  
+
   // Parent Information
   parentName: string
   parentEmail: string
   parentPhone: string
-  
+
   // Shipping Address
   address: string
   city: string
   state: string
   zipCode: string
   country: string
-  
+
   // Payment Information
   paymentMethod: 'credit' | 'paypal' | 'apple-pay'
   cardNumber: string
   expiryDate: string
   cvv: string
   cardName: string
-  
+
   // Special Instructions
   specialInstructions: string
   giftWrap: boolean
@@ -48,6 +48,7 @@ export default function CheckoutPage() {
   const [isProcessing, setIsProcessing] = useState(false)
   const [orderComplete, setOrderComplete] = useState(false)
   const [orderNumber, setOrderNumber] = useState('')
+  const [orderDetails, setOrderDetails] = useState<any>(null)
 
   const [formData, setFormData] = useState<CheckoutFormData>({
     princessName: '',
@@ -81,18 +82,67 @@ export default function CheckoutPage() {
 
   const handleSubmitOrder = async () => {
     setIsProcessing(true)
-    
-    // Simulate order processing
-    await new Promise(resolve => setTimeout(resolve, 3000))
-    
-    // Generate order number
-    const orderNum = `LPB-${Date.now().toString().slice(-6)}`
-    setOrderNumber(orderNum)
-    
-    // Clear cart and show success
-    clearCart()
-    setOrderComplete(true)
-    setIsProcessing(false)
+
+    try {
+      // Prepare order data
+      const orderData = {
+        items: items.map(item => ({
+          id: item.id,
+          name: item.name,
+          price: item.price,
+          quantity: item.quantity,
+          size: item.size,
+          color: item.color
+        })),
+        customerInfo: {
+          parentName: formData.parentName,
+          parentEmail: formData.parentEmail,
+          parentPhone: formData.parentPhone,
+          princessName: formData.princessName,
+          princessAge: formData.princessAge
+        },
+        shippingAddress: {
+          address: formData.address,
+          city: formData.city,
+          state: formData.state,
+          zipCode: formData.zipCode,
+          country: formData.country
+        },
+        paymentMethod: formData.paymentMethod,
+        subtotal: totalPrice,
+        tax: tax,
+        shipping: shippingCost,
+        total: finalTotal + (formData.giftWrap ? 5.99 : 0),
+        specialInstructions: formData.specialInstructions,
+        giftWrap: formData.giftWrap,
+        giftMessage: formData.giftMessage
+      };
+
+      // Create order via API
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(orderData)
+      });
+
+      const result = await response.json();
+
+      if (response.ok && result.success) {
+        setOrderNumber(result.order.orderNumber);
+        setOrderDetails(result.order);
+        clearCart();
+        setOrderComplete(true);
+      } else {
+        throw new Error(result.error || 'Failed to create order');
+      }
+    } catch (error) {
+      console.error('Error creating order:', error);
+      alert('Failed to process order. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
   }
 
   if (items.length === 0 && !orderComplete) {
@@ -136,18 +186,23 @@ export default function CheckoutPage() {
           >
             🎉
           </motion.div>
-          
+
           <h1 className="text-4xl font-playful font-bold bg-gradient-to-r from-princess-pink to-fairy-purple bg-clip-text text-transparent mb-4">
             Order Complete! ✨
           </h1>
-          
+
           <div className="bg-gradient-to-r from-mint-green/20 to-sky-blue/20 rounded-2xl p-6 mb-6">
             <p className="text-fairy-purple font-cute text-lg mb-2">
               Thank you for your magical order!
             </p>
-            <p className="text-2xl font-playful font-bold text-princess-pink">
+            <p className="text-2xl font-playful font-bold text-princess-pink mb-3">
               Order #{orderNumber}
             </p>
+            <div className="text-sm text-fairy-purple space-y-1">
+              <p>📧 Confirmation email sent</p>
+              <p>💰 Total: ${(finalTotal + (formData.giftWrap ? 5.99 : 0)).toFixed(2)}</p>
+              <p>📦 {items.reduce((sum, item) => sum + item.quantity, 0)} items ordered</p>
+            </div>
           </div>
 
           <div className="space-y-4 text-left mb-8">
@@ -167,16 +222,27 @@ export default function CheckoutPage() {
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button
-              onClick={() => router.push('/products')}
+              onClick={() => router.push('/account/orders')}
               className="bg-gradient-to-r from-princess-pink to-fairy-purple text-white font-playful font-bold rounded-full px-8 py-3"
+            >
+              <span className="mr-2">📋</span>
+              View Order Details
+            </Button>
+            <Button
+              onClick={() => router.push('/products')}
+              variant="outline"
+              className="border-2 border-princess-pink text-fairy-purple font-playful font-bold rounded-full px-8 py-3"
             >
               <span className="mr-2">👗</span>
               Continue Shopping
             </Button>
+          </div>
+
+          <div className="mt-6 text-center">
             <Button
               onClick={() => router.push('/')}
-              variant="outline"
-              className="border-2 border-princess-pink text-fairy-purple font-playful font-bold rounded-full px-8 py-3"
+              variant="ghost"
+              className="text-fairy-purple hover:text-princess-pink font-cute"
             >
               <span className="mr-2">🏠</span>
               Back to Home
@@ -371,11 +437,10 @@ export default function CheckoutPage() {
                     <button
                       key={method.id}
                       onClick={() => handleInputChange('paymentMethod', method.id as any)}
-                      className={`p-4 rounded-2xl border-2 transition-all ${
-                        formData.paymentMethod === method.id
-                          ? 'border-princess-pink bg-princess-pink/10'
-                          : 'border-gray-200 hover:border-princess-pink/50'
-                      }`}
+                      className={`p-4 rounded-2xl border-2 transition-all ${formData.paymentMethod === method.id
+                        ? 'border-princess-pink bg-princess-pink/10'
+                        : 'border-gray-200 hover:border-princess-pink/50'
+                        }`}
                     >
                       <div className="text-2xl mb-2">{method.icon}</div>
                       <div className="font-playful font-bold text-fairy-purple">{method.label}</div>
@@ -520,7 +585,7 @@ export default function CheckoutPage() {
                 {items.map((item) => (
                   <div key={item.id} className="flex items-center space-x-4 p-4 bg-gradient-to-r from-pink-50 to-purple-50 rounded-2xl">
                     <Image
-                      src={item.image}
+                      src={item.images[0] || '/placeholder-product.jpg'}
                       alt={item.name}
                       width={60}
                       height={60}

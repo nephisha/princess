@@ -7,7 +7,7 @@ services:
     container_name: modern-ecommerce-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: modern_ecommerce_dev
+      POSTGRES_DB: kids_dress_store
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:

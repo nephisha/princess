@@ -7,26 +7,32 @@ import { prisma } from '@/lib/database';
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    
+
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // Get customer or create one if it doesn't exist
     let customer = await CustomerService.getByEmail(session.user.email);
-    
+
     if (!customer) {
       // Create customer record from user session data
       try {
-        customer = await CustomerService.create({
+        const newCustomer = await CustomerService.create({
           email: session.user.email,
           firstName: session.user.name?.split(' ')[0] || 'Customer',
           lastName: session.user.name?.split(' ').slice(1).join(' ') || '',
         });
+        // Get the customer with addresses
+        customer = await CustomerService.getByEmail(newCustomer.email, true);
       } catch (error) {
         console.error('Error creating customer record:', error);
         return NextResponse.json({ error: 'Failed to create customer record' }, { status: 500 });
       }
+    }
+
+    if (!customer) {
+      return NextResponse.json({ error: 'Failed to get or create customer record' }, { status: 500 });
     }
 
     // Get order statistics

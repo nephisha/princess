@@ -1,8 +1,8 @@
-import { 
-  PrismaClient, 
-  Order, 
-  OrderItem, 
-  OrderStatus, 
+import {
+  PrismaClient,
+  Order,
+  OrderItem,
+  OrderStatus,
   PaymentStatus,
   OrderStatusHistory,
   Product,
@@ -111,16 +111,16 @@ export class OrderService {
     totalAmount: number;
   } {
     const subtotalAmount = items.reduce((sum, item) => sum + (item.unitPrice * item.quantity), 0);
-    
+
     // Calculate tax (8.5% for now - should be configurable)
     const taxRate = 0.085;
     const taxAmount = subtotalAmount * taxRate;
-    
+
     // Calculate shipping (free over $75, otherwise $9.99)
     const shippingAmount = subtotalAmount >= 75 ? 0 : 9.99;
-    
+
     const totalAmount = subtotalAmount + taxAmount + shippingAmount;
-    
+
     return {
       subtotalAmount: Math.round(subtotalAmount * 100) / 100,
       taxAmount: Math.round(taxAmount * 100) / 100,
@@ -158,19 +158,19 @@ export class OrderService {
 
       for (const item of data.items) {
         const product = products.find((p: any) => p.id === item.productId)!;
-        
+
         // Check if size is required and valid
         if (item.size) {
           const inventory = product.inventory.find((inv: any) => inv.size === item.size);
           if (!inventory) {
             throw new Error(`Size ${item.size} not available for product ${product.name}`);
           }
-          
+
           const availableQuantity = inventory.quantity - inventory.reservedQuantity;
           if (availableQuantity < item.quantity) {
             throw new Error(`Insufficient stock for ${product.name} (${item.size}). Available: ${availableQuantity}, Requested: ${item.quantity}`);
           }
-          
+
           reservations.push({
             productId: item.productId,
             size: item.size,
@@ -181,7 +181,7 @@ export class OrderService {
         // Use current product price if not provided or validate provided price
         const currentPrice = Number(product.price);
         if (Math.abs(item.unitPrice - currentPrice) > 0.01) {
-          console.warn(`Price mismatch for product ${product.name}. Provided: ${item.unitPrice}, Current: ${currentPrice}. Using current price.`);
+          // Price mismatch detected, using current price
         }
 
         validatedItems.push({
@@ -427,7 +427,7 @@ export class OrderService {
           status: statusData.status,
           ...(statusData.status === OrderStatus.SHIPPED && { shippedAt: new Date() }),
           ...(statusData.status === OrderStatus.DELIVERED && { deliveredAt: new Date() }),
-          ...(statusData.status === OrderStatus.CANCELLED && { 
+          ...(statusData.status === OrderStatus.CANCELLED && {
             cancelledAt: new Date(),
             cancellationReason: statusData.notes,
           }),
